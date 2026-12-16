@@ -1,0 +1,327 @@
+// Simba Supermarket database schema.
+// Source of truth for the tables in the approved ERD (13 tables, 18 relationships).
+// Money is stored as whole Rwandan francs (Int, RWF). Every table has createdAt/updatedAt.
+// Rules Prisma cannot express (CHECK constraints) are added by hand in the first migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  BUYER
+  BRANCH_REP
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum FulfilmentType {
+  PICKUP
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentKind {
+  DEPOSIT
+  BALANCE
+}
+
+enum PaymentProvider {
+  MTN_MOMO
+  AIRTEL_MONEY
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+// ---------- Accounts ----------
+
+model User {
+  id           Int        @id @default(autoincrement())
+  phone        String     @unique
+  email        String?    @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  role         Role       @default(BUYER)
+  status       UserStatus @default(ACTIVE)
+  branchId     Int?       @map("branch_id")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relationship 10: a branch has many reps (only reps have a branch; enforced by a CHECK).
+  branch        Branch?              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  addresses     Address[]
+  refreshTokens RefreshToken[]
+  cart          Cart?
+  wishlist      WishlistItem[]
+  orders        Order[]
+  statusChanges OrderStatusHistory[]
+
+  @@index([branchId])
+  @@map("users")
+}
+
+model Address {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  label        String
+  street       String
+  sector       String?
+  district     String
+  city         String   @default("Kigali")
+  instructions String?
+  isDefault    Boolean  @default(false) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relationship 1: a user has many addresses.
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  // Relationship 2: a user has many refresh tokens (one per logged-in device).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Branch {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  slug         String   @unique
+  district     String
+  address      String
+  phone        String?
+  openingHours String?  @map("opening_hours")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  reps   User[]
+  orders Order[]
+
+  @@map("branches")
+}
+
+// ---------- Catalogue ----------
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  slug      String   @unique
+  parentId  Int?     @map("parent_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relationship 9: a category can have sub-categories.
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id            Int      @id @default(autoincrement())
+  // Id from the original simba_products.json, kept so the seed can be re-run safely.
+  legacyId      Int?     @unique @map("legacy_id")
+  categoryId    Int      @map("category_id")
+  name          String
+  slug          String   @unique
+  description   String?
+  unit          String   @default("Pcs")
+  price         Int
+  discountPrice Int?     @map("discount_price")
+  imageUrl      String?  @map("image_url")
+  stockQty      Int      @default(0) @map("stock_qty")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relationship 8: a category has many products.
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cartItems  CartItem[]
+  wishlistBy WishlistItem[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([price])
+  @@map("products")
+}
+
+// ---------- Cart and wishlist ----------
+
+model Cart {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relationship 3: a user has one cart.
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  cartId    Int      @map("cart_id")
+  productId Int      @map("product_id")
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relationship 4: a cart has many items. Relationship 5: a product is in many cart lines.
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, productId])
+  @@map("cart_items")
+}
+
+// Relationships 6 and 7: the many-to-many between users and products.
+model WishlistItem {
+  userId    Int      @map("user_id")
+  productId Int      @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([userId, productId])
+  @@map("wishlist_items")
+}
+
+// ---------- Orders and payments ----------
+
+model Order {
+  id              Int            @id @default(autoincrement())
+  orderNumber     String         @unique @map("order_number")
+  userId          Int            @map("user_id")
+  branchId        Int            @map("branch_id")
+  addressId       Int?           @map("address_id")
+  fulfilmentType  FulfilmentType @map("fulfilment_type")
+  slot            String
+  status          OrderStatus    @default(PENDING_PAYMENT)
+  // Copies taken at checkout, so later profile or address edits never change a past order.
+  contactName     String         @map("contact_name")
+  contactPhone    String         @map("contact_phone")
+  deliveryAddress String?        @map("delivery_address")
+  notes           String?
+  subtotal        Int
+  deliveryFee     Int            @default(0) @map("delivery_fee")
+  total           Int
+  depositAmount   Int            @map("deposit_amount")
+  balanceDue      Int            @map("balance_due")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  // Relationships 11, 12 and 13.
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branch        Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  address       Address?             @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+  payments      Payment[]
+  statusHistory OrderStatusHistory[]
+
+  @@index([userId, createdAt])
+  @@index([branchId, status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int      @map("order_id")
+  productId   Int?     @map("product_id")
+  productName String   @map("product_name")
+  unitPrice   Int      @map("unit_price")
+  quantity    Int
+  lineTotal   Int      @map("line_total")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relationship 14: an order has many items. Relationship 15: a product is in many order lines.
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Payment {
+  id            Int             @id @default(autoincrement())
+  orderId       Int             @map("order_id")
+  kind          PaymentKind
+  provider      PaymentProvider
+  status        PaymentStatus   @default(PENDING)
+  amount        Int
+  reference     String          @unique
+  payerPhone    String?         @map("payer_phone")
+  failureReason String?         @map("failure_reason")
+  paidAt        DateTime?       @map("paid_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  // Relationship 16: an order has many payments (deposit, then balance).
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+model OrderStatusHistory {
+  id          Int          @id @default(autoincrement())
+  orderId     Int          @map("order_id")
+  changedById Int          @map("changed_by_id")
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  note        String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  // Relationship 17: an order has a status history. Relationship 18: a user makes many changes.
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  changedBy User  @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
