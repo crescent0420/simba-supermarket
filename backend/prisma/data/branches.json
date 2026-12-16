@@ -1,0 +1,11 @@
+[
+  { "name": "Simba Kigali Central", "slug": "kigali-central", "district": "Nyarugenge", "address": "KN 4 Avenue, Kigali" },
+  { "name": "Simba Kicukiro", "slug": "kicukiro", "district": "Kicukiro", "address": "Kicukiro Sector, Kigali" },
+  { "name": "Simba Nyamirambo", "slug": "nyamirambo", "district": "Nyarugenge", "address": "Nyamirambo Sector, Kigali" },
+  { "name": "Simba Remera", "slug": "remera", "district": "Gasabo", "address": "Remera Sector, Kigali" },
+  { "name": "Simba Kagarama", "slug": "kagarama", "district": "Kicukiro", "address": "Kagarama Sector, Kigali" },
+  { "name": "Simba Kanombe", "slug": "kanombe", "district": "Kicukiro", "address": "Kanombe Sector, Kigali" },
+  { "name": "Simba Gatsata", "slug": "gatsata", "district": "Gasabo", "address": "Gatsata Sector, Kigali" },
+  { "name": "Simba Kimironko", "slug": "kimironko", "district": "Gasabo", "address": "Kimironko Sector, Kigali" },
+  { "name": "Simba Ruhengeri", "slug": "ruhengeri", "district": "Musanze", "address": "Ruhengeri City, Northern Province" }
+]

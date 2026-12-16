@@ -1,0 +1,10 @@
+# Lint settings for openapi.yaml (run from backend/: npm run api:lint)
+extends:
+  - recommended
+rules:
+  # Public read-only lists (categories, branches) have no meaningful 4xx response.
+  operation-4xx-response: off
+  # The only server is local development (localhost) until Step 7 adds the deployed URL.
+  no-server-example.com: off
+  # This is a private portfolio project; no license has been chosen yet.
+  info-license: off

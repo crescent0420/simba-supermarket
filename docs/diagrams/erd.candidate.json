@@ -1,0 +1,894 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Simba Supermarket database",
+    "locale": "en",
+    "output": "docs/diagrams/erd.html",
+    "quality_profile": "standard",
+    "views": [
+      {
+        "id": "checkout",
+        "label": "Checkout",
+        "focus": [
+          "orders",
+          "order_items",
+          "payments",
+          "order_status_history",
+          "users",
+          "branches"
+        ],
+        "note": "orders is the hub: items, payments and status history all point back at it."
+      },
+      {
+        "id": "shopping",
+        "label": "Cart and wishlist",
+        "focus": [
+          "carts",
+          "cart_items",
+          "wishlist_items",
+          "users",
+          "products"
+        ],
+        "note": "One cart per user; wishlist_items is the join table between users and products."
+      }
+    ],
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "users",
+      "label": "users",
+      "tag": "accounts",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "email",
+          "type": "text?",
+          "key": "uk"
+        },
+        {
+          "name": "password_hash",
+          "type": "text"
+        },
+        {
+          "name": "full_name",
+          "type": "text"
+        },
+        {
+          "name": "role",
+          "type": "Role"
+        },
+        {
+          "name": "status",
+          "type": "UserStatus"
+        },
+        {
+          "name": "branch_id",
+          "type": "integer?",
+          "key": "fk",
+          "references": "branches.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "addresses",
+      "label": "addresses",
+      "tag": "accounts",
+      "row": 1,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "label",
+          "type": "text"
+        },
+        {
+          "name": "street",
+          "type": "text"
+        },
+        {
+          "name": "sector",
+          "type": "text?"
+        },
+        {
+          "name": "district",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "type": "text"
+        },
+        {
+          "name": "instructions",
+          "type": "text?"
+        },
+        {
+          "name": "is_default",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "refresh_tokens",
+      "label": "refresh_tokens",
+      "tag": "accounts",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "token_hash",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp?"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "branches",
+      "label": "branches",
+      "tag": "branches",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "district",
+          "type": "text"
+        },
+        {
+          "name": "address",
+          "type": "text"
+        },
+        {
+          "name": "phone",
+          "type": "text?"
+        },
+        {
+          "name": "opening_hours",
+          "type": "text?"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "label": "orders",
+      "tag": "orders",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "order_number",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "branch_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "branches.id"
+        },
+        {
+          "name": "address_id",
+          "type": "integer?",
+          "key": "fk",
+          "references": "addresses.id"
+        },
+        {
+          "name": "fulfilment_type",
+          "type": "FulfilmentType"
+        },
+        {
+          "name": "slot",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "OrderStatus"
+        },
+        {
+          "name": "contact_name",
+          "type": "text"
+        },
+        {
+          "name": "contact_phone",
+          "type": "text"
+        },
+        {
+          "name": "delivery_address",
+          "type": "text?"
+        },
+        {
+          "name": "notes",
+          "type": "text?"
+        },
+        {
+          "name": "subtotal",
+          "type": "integer"
+        },
+        {
+          "name": "delivery_fee",
+          "type": "integer"
+        },
+        {
+          "name": "total",
+          "type": "integer"
+        },
+        {
+          "name": "deposit_amount",
+          "type": "integer"
+        },
+        {
+          "name": "balance_due",
+          "type": "integer"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "order_items",
+      "label": "order_items",
+      "tag": "orders",
+      "row": 1,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "product_id",
+          "type": "integer?",
+          "key": "fk",
+          "references": "products.id"
+        },
+        {
+          "name": "product_name",
+          "type": "text"
+        },
+        {
+          "name": "unit_price",
+          "type": "integer"
+        },
+        {
+          "name": "quantity",
+          "type": "integer"
+        },
+        {
+          "name": "line_total",
+          "type": "integer"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "payments",
+      "label": "payments",
+      "tag": "orders",
+      "row": 2,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "kind",
+          "type": "PaymentKind"
+        },
+        {
+          "name": "provider",
+          "type": "PaymentProvider"
+        },
+        {
+          "name": "status",
+          "type": "PaymentStatus"
+        },
+        {
+          "name": "amount",
+          "type": "integer"
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "payer_phone",
+          "type": "text?"
+        },
+        {
+          "name": "failure_reason",
+          "type": "text?"
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamp?"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "order_status_history",
+      "label": "order_status_history",
+      "tag": "orders",
+      "row": 3,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "changed_by_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "from_status",
+          "type": "OrderStatus?"
+        },
+        {
+          "name": "to_status",
+          "type": "OrderStatus"
+        },
+        {
+          "name": "note",
+          "type": "text?"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "carts",
+      "label": "carts",
+      "tag": "shopping",
+      "row": 0,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "users.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "cart_items",
+      "label": "cart_items",
+      "tag": "shopping",
+      "row": 1,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "cart_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "carts.id"
+        },
+        {
+          "name": "product_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "products.id"
+        },
+        {
+          "name": "quantity",
+          "type": "integer"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "wishlist_items",
+      "label": "wishlist_items",
+      "tag": "shopping",
+      "row": 2,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "users.id"
+        },
+        {
+          "name": "product_id",
+          "type": "integer",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "products.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "categories",
+      "label": "categories",
+      "tag": "catalogue",
+      "row": 0,
+      "col": 4,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "parent_id",
+          "type": "integer?",
+          "key": "fk",
+          "references": "categories.id"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    },
+    {
+      "id": "products",
+      "label": "products",
+      "tag": "catalogue",
+      "row": 1,
+      "col": 4,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "integer",
+          "key": "pk"
+        },
+        {
+          "name": "legacy_id",
+          "type": "integer?",
+          "key": "uk"
+        },
+        {
+          "name": "category_id",
+          "type": "integer",
+          "key": "fk",
+          "references": "categories.id"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "description",
+          "type": "text?"
+        },
+        {
+          "name": "unit",
+          "type": "text"
+        },
+        {
+          "name": "price",
+          "type": "integer"
+        },
+        {
+          "name": "discount_price",
+          "type": "integer?"
+        },
+        {
+          "name": "image_url",
+          "type": "text?"
+        },
+        {
+          "name": "stock_qty",
+          "type": "integer"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "addresses_user_id",
+      "from": "addresses",
+      "to": "users",
+      "label": "saved by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "cart_items_cart_id",
+      "from": "cart_items",
+      "to": "carts",
+      "label": "line of",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "cart_items_product_id",
+      "from": "cart_items",
+      "to": "products",
+      "label": "adds",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "carts_user_id",
+      "from": "carts",
+      "to": "users",
+      "label": "owns",
+      "fromCardinality": "one",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "order_items_order_id",
+      "from": "order_items",
+      "to": "orders",
+      "label": "line of",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "order_items_product_id",
+      "from": "order_items",
+      "to": "products",
+      "label": "snapshot of",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true,
+      "toOptional": true
+    },
+    {
+      "id": "order_status_history_changed_by_id",
+      "from": "order_status_history",
+      "to": "users",
+      "label": "changed by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "order_status_history_order_id",
+      "from": "order_status_history",
+      "to": "orders",
+      "label": "tracks",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "orders_address_id",
+      "from": "orders",
+      "to": "addresses",
+      "label": "ships to",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true,
+      "toOptional": true
+    },
+    {
+      "id": "orders_branch_id",
+      "from": "orders",
+      "to": "branches",
+      "label": "fulfilled by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "orders_user_id",
+      "from": "orders",
+      "to": "users",
+      "label": "placed by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "payments_order_id",
+      "from": "payments",
+      "to": "orders",
+      "label": "pays",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "products_category_id",
+      "from": "products",
+      "to": "categories",
+      "label": "in",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "refresh_tokens_user_id",
+      "from": "refresh_tokens",
+      "to": "users",
+      "label": "signs in",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "users_branch_id",
+      "from": "users",
+      "to": "branches",
+      "label": "works at",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true,
+      "toOptional": true
+    },
+    {
+      "id": "wishlist_items_product_id",
+      "from": "wishlist_items",
+      "to": "products",
+      "label": "saves",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    },
+    {
+      "id": "wishlist_items_user_id",
+      "from": "wishlist_items",
+      "to": "users",
+      "label": "saved by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "fromOptional": true
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Rules the database enforces",
+      "items": [
+        "Order total = subtotal + delivery fee; deposit + balance = total.",
+        "Order line total = unit price x quantity.",
+        "Only branch reps have a branch_id.",
+        "Prices above 0, stock never negative, discount below price."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Deletes",
+      "items": [
+        "Orders are never deleted; cancelled orders keep status CANCELLED.",
+        "Deleting a product keeps past order lines (name and price are copied).",
+        "Deleting a user without orders removes their cart, addresses and tokens.",
+        "categories.parent_id points at another category (sub-categories); a self-link is not drawn."
+      ]
+    }
+  ]
+}
