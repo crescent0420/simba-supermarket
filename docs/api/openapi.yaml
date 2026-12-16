@@ -1,0 +1,1410 @@
+openapi: 3.1.0
+info:
+  title: Simba Supermarket API
+  version: 0.1.0
+  description: |
+    REST API for the Simba Supermarket portfolio project (Step 3: API design).
+
+    **Conventions**
+    - Base path `/api/v1`. JSON in, JSON out. Money is whole Rwandan francs (integer RWF).
+    - Every response uses one envelope: `{ "success": true, "data": ... }` or
+      `{ "success": false, "error": { "code", "message", "details?" } }`.
+    - Lists are paged: `data = { items, page, pageSize, total }`, `page` starts at 1, `pageSize` max 100.
+    - Auth: `Authorization: Bearer <access token>` (JWT, 15 minutes). A refresh token (7 days) gets a new pair.
+    - Every operation names one permission from the role-permission matrix in `x-permission`.
+      `x-scope` says which rows the caller may touch (`own`, `own-branch`, `all`).
+    - The server never trusts prices or totals sent by the client: it recomputes them from the database.
+servers:
+  - url: http://localhost:3001/api/v1
+    description: Local development
+tags:
+  - name: Auth
+    description: Register, log in, refresh and log out
+  - name: Profile
+    description: The logged-in user's profile and saved addresses
+  - name: Catalogue
+    description: Public product, category and branch data
+  - name: Cart
+    description: The buyer's saved cart
+  - name: Wishlist
+    description: The buyer's saved products
+  - name: Orders
+    description: Checkout, deposit payment, order history and cancelling
+  - name: Staff
+    description: "Branch rep work: stock, order status, balance payments and the dashboard"
+  - name: Admin
+    description: Products, categories, branches and user accounts
+
+paths:
+  # ---------------------------------------------------------------- Auth
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Create a buyer account and log in
+      x-permission: auth.register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/AuthTokens' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in with phone number and password
+      description: Suspended users can log in and read their orders, but every buyer action is refused.
+      x-permission: auth.login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthTokens' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshTokens
+      summary: Swap a refresh token for a new access and refresh token (the old one is revoked)
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthTokens' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the given refresh token
+      x-permission: profile.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ---------------------------------------------------------------- Profile
+  /me:
+    get:
+      tags: [Profile]
+      operationId: getMe
+      summary: The logged-in user's profile
+      x-permission: profile.manage
+      x-scope: own
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      tags: [Profile]
+      operationId: updateMe
+      summary: Change name or email
+      x-permission: profile.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /me/change-password:
+    post:
+      tags: [Profile]
+      operationId: changePassword
+      summary: Change password (revokes all refresh tokens)
+      x-permission: profile.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/addresses:
+    get:
+      tags: [Profile]
+      operationId: listAddresses
+      summary: Saved delivery addresses
+      x-permission: address.manage
+      x-scope: own
+      responses:
+        '200':
+          description: Addresses
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressListEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Profile]
+      operationId: createAddress
+      summary: Save a delivery address
+      x-permission: address.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '201': { $ref: '#/components/responses/AddressResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /me/addresses/{addressId}:
+    parameters:
+      - { $ref: '#/components/parameters/AddressId' }
+    patch:
+      tags: [Profile]
+      operationId: updateAddress
+      summary: Edit a saved address
+      x-permission: address.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AddressResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Profile]
+      operationId: deleteAddress
+      summary: Delete a saved address (past orders keep their own copy)
+      x-permission: address.manage
+      x-scope: own
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Catalogue
+  /products:
+    get:
+      tags: [Catalogue]
+      operationId: listProducts
+      summary: Browse, search, filter and sort active products
+      x-permission: catalogue.read
+      security: []
+      parameters:
+        - { name: q, in: query, description: Search in product names, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, description: Category slug, schema: { type: string } }
+        - { name: minPrice, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: inStock, in: query, schema: { type: boolean } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [relevance, price_asc, price_desc, name_asc, newest], default: relevance }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPageEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      tags: [Admin]
+      operationId: createProduct
+      summary: Add a product
+      x-permission: product.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201': { $ref: '#/components/responses/ProductResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /products/slug/{slug}:
+    get:
+      tags: [Catalogue]
+      operationId: getProduct
+      summary: One product by slug
+      x-permission: catalogue.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /products/slug/{slug}/related:
+    get:
+      tags: [Catalogue]
+      operationId: listRelatedProducts
+      summary: Up to 8 active products from the same category
+      x-permission: catalogue.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Related products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductListEnvelope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /products/{productId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductId' }
+    patch:
+      tags: [Admin]
+      operationId: updateProduct
+      summary: Edit a product, change its price or deactivate it (products are never deleted)
+      x-permission: product.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/ProductResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /inventory/{productId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductId' }
+    patch:
+      tags: [Staff]
+      operationId: updateStock
+      summary: Set the stock quantity
+      x-permission: stock.update
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stockQty]
+              properties:
+                stockQty: { type: integer, minimum: 0 }
+      responses:
+        '200': { $ref: '#/components/responses/ProductResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /categories:
+    get:
+      tags: [Catalogue]
+      operationId: listCategories
+      summary: Active categories with product counts
+      x-permission: catalogue.read
+      security: []
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryListEnvelope' }
+    post:
+      tags: [Admin]
+      operationId: createCategory
+      summary: Add a category
+      x-permission: category.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '201': { $ref: '#/components/responses/CategoryResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /categories/{categoryId}:
+    parameters:
+      - { name: categoryId, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Admin]
+      operationId: updateCategory
+      summary: Rename, move or deactivate a category
+      x-permission: category.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/CategoryResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /branches:
+    get:
+      tags: [Catalogue]
+      operationId: listBranches
+      summary: Active branches (for pickup and delivery)
+      x-permission: catalogue.read
+      security: []
+      responses:
+        '200':
+          description: Branches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BranchListEnvelope' }
+    post:
+      tags: [Admin]
+      operationId: createBranch
+      summary: Add a branch
+      x-permission: branch.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchInput' }
+      responses:
+        '201': { $ref: '#/components/responses/BranchResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /branches/{branchId}:
+    parameters:
+      - { $ref: '#/components/parameters/BranchId' }
+    patch:
+      tags: [Admin]
+      operationId: updateBranch
+      summary: Edit or deactivate a branch
+      x-permission: branch.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/BranchResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Cart
+  /cart:
+    get:
+      tags: [Cart]
+      operationId: getCart
+      summary: The buyer's cart with current prices and totals
+      description: Guests keep their cart in the browser; it is sent to `POST /cart/merge` after login.
+      x-permission: cart.manage
+      x-scope: own
+      responses:
+        '200': { $ref: '#/components/responses/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /cart/items:
+    post:
+      tags: [Cart]
+      operationId: addCartItem
+      summary: Add a product (adds to the quantity if it is already in the cart)
+      x-permission: cart.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartItemInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CartResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cart/items/{productId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductId' }
+    patch:
+      tags: [Cart]
+      operationId: updateCartItem
+      summary: Set the quantity of one cart line
+      x-permission: cart.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+      responses:
+        '200': { $ref: '#/components/responses/CartResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Cart]
+      operationId: removeCartItem
+      summary: Remove one cart line
+      x-permission: cart.manage
+      x-scope: own
+      responses:
+        '200': { $ref: '#/components/responses/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /cart/merge:
+    post:
+      tags: [Cart]
+      operationId: mergeCart
+      summary: Merge the guest's browser cart into the saved cart after login
+      description: Unknown or inactive products are skipped and listed in `data.skipped`.
+      x-permission: cart.manage
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/CartItemInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CartResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Wishlist
+  /wishlist:
+    get:
+      tags: [Wishlist]
+      operationId: getWishlist
+      summary: Saved products
+      x-permission: wishlist.manage
+      x-scope: own
+      responses:
+        '200':
+          description: Wishlist products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductListEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /wishlist/{productId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductId' }
+    put:
+      tags: [Wishlist]
+      operationId: addToWishlist
+      summary: Save a product (doing it twice is harmless)
+      x-permission: wishlist.manage
+      x-scope: own
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Wishlist]
+      operationId: removeFromWishlist
+      summary: Remove a saved product
+      x-permission: wishlist.manage
+      x-scope: own
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Orders
+  /orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Check out the cart
+      description: |
+        Creates an order with status `PENDING_PAYMENT` from the buyer's saved cart, then empties the cart.
+        The server takes prices from the database, checks stock, adds the delivery fee
+        (1,000 RWF for delivery, 0 for pickup) and sets deposit = 30% of the total, rounded up.
+        Stock is reserved (decreased) when the deposit is paid, not here.
+      x-permission: order.create
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/OrderResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Orders the caller may see (buyer own, rep own branch, admin all), newest first
+      x-permission: order.read
+      x-scope: own | own-branch | all
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+        - { name: branchId, in: query, description: Admin only; ignored for others, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of order summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPageEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /orders/{orderNumber}:
+    parameters:
+      - { $ref: '#/components/parameters/OrderNumber' }
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: One order with items, payments and status history
+      description: An order the caller may not see returns 404, not 403, so order numbers cannot be probed.
+      x-permission: order.read
+      x-scope: own | own-branch | all
+      responses:
+        '200': { $ref: '#/components/responses/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /orders/{orderNumber}/deposit:
+    parameters:
+      - { $ref: '#/components/parameters/OrderNumber' }
+    post:
+      tags: [Orders]
+      operationId: payDeposit
+      summary: Pay the 30% deposit with simulated mobile money
+      description: |
+        Simulated provider: phone must be `07XXXXXXXX`, PIN 4 digits, PIN `0000` is declined.
+        On success: payment `SUCCESS`, stock decreased, order moves to `PENDING`.
+        On decline: payment `FAILED`, order stays `PENDING_PAYMENT`, the buyer can try again.
+        The PIN is never stored or logged.
+      x-permission: order.create
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepositRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/PaymentDeclined' }
+  /orders/{orderNumber}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/OrderNumber' }
+    post:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Cancel an order (from PENDING_PAYMENT, PENDING or CONFIRMED; buyers only before CONFIRMED)
+      description: If the deposit was paid, stock is returned. Refunds are out of scope (simulated payments).
+      x-permission: order.cancel
+      x-scope: own | own-branch | all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusNote' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /orders/{orderNumber}/status:
+    parameters:
+      - { $ref: '#/components/parameters/OrderNumber' }
+    post:
+      tags: [Staff]
+      operationId: advanceOrderStatus
+      summary: Move an order one step forward (PENDING → CONFIRMED → PREPARING → READY → COMPLETED)
+      description: Only the next status is accepted; anything else returns 409. `COMPLETED` needs the balance to be paid first.
+      x-permission: order.updateStatus
+      x-scope: own-branch | all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/StatusNote' }
+                - type: object
+                  required: [toStatus]
+                  properties:
+                    toStatus: { type: string, enum: [CONFIRMED, PREPARING, READY, COMPLETED] }
+      responses:
+        '200': { $ref: '#/components/responses/OrderResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /orders/{orderNumber}/balance:
+    parameters:
+      - { $ref: '#/components/parameters/OrderNumber' }
+    post:
+      tags: [Staff]
+      operationId: recordBalancePayment
+      summary: Record the balance paid at pickup or delivery (order must be READY)
+      x-permission: payment.recordBalance
+      x-scope: own-branch | all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: { $ref: '#/components/schemas/PaymentProvider' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Dashboard
+  /dashboard/summary:
+    get:
+      tags: [Staff]
+      operationId: getDashboardSummary
+      summary: Order counts by status and sales totals (rep own branch, admin all or one branch)
+      x-permission: dashboard.read
+      x-scope: own-branch | all
+      parameters:
+        - { name: branchId, in: query, description: Admin only, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Users (admin)
+  /users:
+    get:
+      tags: [Admin]
+      operationId: listUsers
+      summary: List and search users
+      x-permission: user.read
+      x-scope: all
+      parameters:
+        - { name: q, in: query, description: Name or phone, schema: { type: string } }
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/UserStatus' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of users
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPageEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/staff:
+    post:
+      tags: [Admin]
+      operationId: createStaff
+      summary: Create a branch rep or admin account
+      x-permission: staff.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStaffRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{userId}/role:
+    parameters:
+      - { $ref: '#/components/parameters/UserId' }
+    patch:
+      tags: [Admin]
+      operationId: changeRole
+      summary: Change a user's role and branch (the last admin cannot be demoted)
+      x-permission: staff.manage
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+                branchId: { type: [integer, 'null'], description: 'Required for BRANCH_REP, must be null otherwise' }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{userId}/status:
+    parameters:
+      - { $ref: '#/components/parameters/UserId' }
+    patch:
+      tags: [Admin]
+      operationId: setUserStatus
+      summary: Suspend or reactivate an account (not yourself, not the last admin)
+      x-permission: user.suspend
+      x-scope: all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/UserStatus' }
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+    ProductId: { name: productId, in: path, required: true, schema: { type: integer } }
+    BranchId: { name: branchId, in: path, required: true, schema: { type: integer } }
+    UserId: { name: userId, in: path, required: true, schema: { type: integer } }
+    AddressId: { name: addressId, in: path, required: true, schema: { type: integer } }
+    OrderNumber:
+      name: orderNumber
+      in: path
+      required: true
+      schema: { type: string, pattern: '^SMB-[0-9]{8}-[A-Z0-9]{5}$', example: SMB-20261216-7K2QD }
+
+  responses:
+    AuthTokens:
+      description: Tokens and the user
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AuthTokens' }
+    UserResponse:
+      description: A user
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+    AddressResponse:
+      description: An address
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Address' }
+    ProductResponse:
+      description: A product
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Product' }
+    CategoryResponse:
+      description: A category
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Category' }
+    BranchResponse:
+      description: A branch
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Branch' }
+    CartResponse:
+      description: The cart
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cart' }
+    OrderResponse:
+      description: An order
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessBase' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Order' }
+    ValidationFailed:
+      description: The request body or query is invalid (`VALIDATION_FAILED`, with field details)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            error:
+              code: VALIDATION_FAILED
+              message: Some fields are invalid
+              details: [{ field: phone, message: Use the format 07XXXXXXXX }]
+    Unauthenticated:
+      description: Missing, expired or wrong credentials (`UNAUTHENTICATED`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: The caller's role lacks the permission, or the account is suspended (`FORBIDDEN`, names the permission)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            error: { code: FORBIDDEN, message: You do not have permission order.updateStatus, details: { permission: order.updateStatus } }
+    NotFound:
+      description: Not found, or not visible to the caller (`NOT_FOUND`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Conflict:
+      description: Duplicate value, not enough stock, or a status change that is not allowed (`CONFLICT`, `OUT_OF_STOCK`, `INVALID_TRANSITION`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    PaymentDeclined:
+      description: The simulated provider declined the payment (`PAYMENT_DECLINED`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  schemas:
+    # ---- envelope
+    SuccessBase:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [success, error]
+      properties:
+        success: { const: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, OUT_OF_STOCK, INVALID_TRANSITION, PAYMENT_DECLINED, INTERNAL_ERROR]
+            message: { type: string }
+            details: {}
+    PageMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+
+    # ---- enums (same values as the database)
+    Role: { type: string, enum: [BUYER, BRANCH_REP, ADMIN] }
+    UserStatus: { type: string, enum: [ACTIVE, SUSPENDED] }
+    FulfilmentType: { type: string, enum: [PICKUP, DELIVERY] }
+    OrderStatus: { type: string, enum: [PENDING_PAYMENT, PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED] }
+    PaymentKind: { type: string, enum: [DEPOSIT, BALANCE] }
+    PaymentProvider: { type: string, enum: [MTN_MOMO, AIRTEL_MONEY, CASH] }
+    PaymentStatus: { type: string, enum: [PENDING, SUCCESS, FAILED] }
+
+    # ---- shared fields
+    RwandaPhone: { type: string, pattern: '^07[0-9]{8}$', example: '0781234567' }
+    Password: { type: string, minLength: 8, maxLength: 72 }
+
+    # ---- auth and users
+    RegisterRequest:
+      type: object
+      required: [phone, password, fullName]
+      properties:
+        phone: { $ref: '#/components/schemas/RwandaPhone' }
+        password: { $ref: '#/components/schemas/Password' }
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email }
+    LoginRequest:
+      type: object
+      required: [phone, password]
+      properties:
+        phone: { $ref: '#/components/schemas/RwandaPhone' }
+        password: { type: string }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    AuthTokens:
+      type: object
+      required: [accessToken, refreshToken, expiresIn, user]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, description: Access token lifetime in seconds, example: 900 }
+        user: { $ref: '#/components/schemas/User' }
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: [string, 'null'], format: email }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { $ref: '#/components/schemas/Password' }
+    CreateStaffRequest:
+      type: object
+      required: [phone, password, fullName, role]
+      properties:
+        phone: { $ref: '#/components/schemas/RwandaPhone' }
+        password: { $ref: '#/components/schemas/Password' }
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email }
+        role: { type: string, enum: [BRANCH_REP, ADMIN] }
+        branchId: { type: integer, description: Required when role is BRANCH_REP }
+    User:
+      type: object
+      description: Never includes the password hash.
+      required: [id, phone, fullName, role, status, createdAt]
+      properties:
+        id: { type: integer }
+        phone: { type: string }
+        email: { type: [string, 'null'] }
+        fullName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        branch:
+          oneOf:
+            - { $ref: '#/components/schemas/BranchRef' }
+            - { type: 'null' }
+        createdAt: { type: string, format: date-time }
+    UserPageEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data:
+              allOf:
+                - { $ref: '#/components/schemas/PageMeta' }
+                - type: object
+                  required: [items]
+                  properties:
+                    items: { type: array, items: { $ref: '#/components/schemas/User' } }
+    AddressInput:
+      type: object
+      required: [label, street, district]
+      properties:
+        label: { type: string, maxLength: 50, example: Home }
+        street: { type: string, maxLength: 200 }
+        sector: { type: string, maxLength: 50 }
+        district: { type: string, maxLength: 50 }
+        city: { type: string, maxLength: 50, default: Kigali }
+        instructions: { type: string, maxLength: 300 }
+        isDefault: { type: boolean, default: false }
+    Address:
+      allOf:
+        - { $ref: '#/components/schemas/AddressInput' }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+    AddressListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data: { type: array, items: { $ref: '#/components/schemas/Address' } }
+
+    # ---- catalogue
+    Product:
+      type: object
+      required: [id, name, slug, unit, price, currentPrice, inStock, category]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        unit: { type: string }
+        price: { type: integer }
+        discountPrice: { type: [integer, 'null'] }
+        currentPrice: { type: integer, description: 'discountPrice if set, else price' }
+        imageUrl: { type: [string, 'null'] }
+        inStock: { type: boolean }
+        stockQty: { type: integer, description: Only returned to staff and admins }
+        isActive: { type: boolean, description: Only returned to admins }
+        category: { $ref: '#/components/schemas/CategoryRef' }
+    ProductInput:
+      type: object
+      required: [name, price, categoryId]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        unit: { type: string, maxLength: 20, default: Pcs }
+        price: { type: integer, minimum: 1 }
+        discountPrice: { type: integer, minimum: 1, description: Must be lower than price }
+        imageUrl: { type: string, format: uri }
+        stockQty: { type: integer, minimum: 0, default: 0 }
+        categoryId: { type: integer }
+    ProductUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        unit: { type: string, maxLength: 20 }
+        price: { type: integer, minimum: 1 }
+        discountPrice: { type: [integer, 'null'], minimum: 1 }
+        imageUrl: { type: [string, 'null'], format: uri }
+        categoryId: { type: integer }
+        isActive: { type: boolean }
+    ProductPageEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data:
+              allOf:
+                - { $ref: '#/components/schemas/PageMeta' }
+                - type: object
+                  required: [items]
+                  properties:
+                    items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+    ProductListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data: { type: array, items: { $ref: '#/components/schemas/Product' } }
+    CategoryRef:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+    Category:
+      allOf:
+        - { $ref: '#/components/schemas/CategoryRef' }
+        - type: object
+          properties:
+            parentId: { type: [integer, 'null'] }
+            productCount: { type: integer }
+            isActive: { type: boolean }
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        parentId: { type: integer }
+    CategoryUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        parentId: { type: [integer, 'null'] }
+        isActive: { type: boolean, description: A category with active products cannot be deactivated }
+    CategoryListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data: { type: array, items: { $ref: '#/components/schemas/Category' } }
+    BranchRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    Branch:
+      type: object
+      required: [id, name, slug, district, address]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        district: { type: string }
+        address: { type: string }
+        phone: { type: [string, 'null'] }
+        openingHours: { type: [string, 'null'] }
+        isActive: { type: boolean }
+    BranchInput:
+      type: object
+      required: [name, district, address]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        district: { type: string, maxLength: 50 }
+        address: { type: string, maxLength: 200 }
+        phone: { $ref: '#/components/schemas/RwandaPhone' }
+        openingHours: { type: string, maxLength: 100 }
+    BranchUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        district: { type: string, maxLength: 50 }
+        address: { type: string, maxLength: 200 }
+        phone: { type: [string, 'null'], pattern: '^07[0-9]{8}$' }
+        openingHours: { type: [string, 'null'], maxLength: 100 }
+        isActive: { type: boolean }
+    BranchListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+
+    # ---- cart
+    CartItemInput:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: integer }
+        quantity: { type: integer, minimum: 1, maximum: 99 }
+    Cart:
+      type: object
+      required: [items, itemCount, subtotal]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [product, quantity, lineTotal]
+            properties:
+              product: { $ref: '#/components/schemas/Product' }
+              quantity: { type: integer }
+              lineTotal: { type: integer }
+        itemCount: { type: integer }
+        subtotal: { type: integer }
+        skipped:
+          type: array
+          description: Only on merge; product ids that could not be added
+          items: { type: integer }
+
+    # ---- orders
+    CheckoutRequest:
+      type: object
+      required: [branchId, fulfilmentType, slot, contactName, contactPhone]
+      properties:
+        branchId: { type: integer, description: 'Pickup branch, or the branch that delivers' }
+        fulfilmentType: { $ref: '#/components/schemas/FulfilmentType' }
+        slot: { type: string, maxLength: 50, example: 'Mon 14:00-16:00' }
+        contactName: { type: string, minLength: 2, maxLength: 100 }
+        contactPhone: { $ref: '#/components/schemas/RwandaPhone' }
+        addressId: { type: integer, description: Required for DELIVERY; a saved address of the buyer }
+        notes: { type: string, maxLength: 300 }
+    DepositRequest:
+      type: object
+      required: [provider, payerPhone, pin]
+      properties:
+        provider: { type: string, enum: [MTN_MOMO, AIRTEL_MONEY] }
+        payerPhone: { $ref: '#/components/schemas/RwandaPhone' }
+        pin: { type: string, pattern: '^[0-9]{4}$', writeOnly: true }
+    StatusNote:
+      type: object
+      properties:
+        note: { type: string, maxLength: 200 }
+    OrderSummary:
+      type: object
+      required: [orderNumber, status, fulfilmentType, total, balanceDue, branch, itemCount, createdAt]
+      properties:
+        orderNumber: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        fulfilmentType: { $ref: '#/components/schemas/FulfilmentType' }
+        total: { type: integer }
+        balanceDue: { type: integer }
+        branch: { $ref: '#/components/schemas/BranchRef' }
+        itemCount: { type: integer }
+        contactName: { type: string, description: Shown to staff }
+        createdAt: { type: string, format: date-time }
+    Order:
+      allOf:
+        - { $ref: '#/components/schemas/OrderSummary' }
+        - type: object
+          required: [slot, contactPhone, subtotal, deliveryFee, depositAmount, items, payments, statusHistory]
+          properties:
+            slot: { type: string }
+            contactPhone: { type: string }
+            deliveryAddress: { type: [string, 'null'] }
+            notes: { type: [string, 'null'] }
+            subtotal: { type: integer }
+            deliveryFee: { type: integer }
+            depositAmount: { type: integer }
+            items:
+              type: array
+              items:
+                type: object
+                required: [productName, unitPrice, quantity, lineTotal]
+                properties:
+                  productId: { type: [integer, 'null'] }
+                  productName: { type: string }
+                  unitPrice: { type: integer }
+                  quantity: { type: integer }
+                  lineTotal: { type: integer }
+            payments:
+              type: array
+              items:
+                type: object
+                required: [kind, provider, status, amount, reference, createdAt]
+                properties:
+                  kind: { $ref: '#/components/schemas/PaymentKind' }
+                  provider: { $ref: '#/components/schemas/PaymentProvider' }
+                  status: { $ref: '#/components/schemas/PaymentStatus' }
+                  amount: { type: integer }
+                  reference: { type: string }
+                  failureReason: { type: [string, 'null'] }
+                  paidAt: { type: [string, 'null'], format: date-time }
+                  createdAt: { type: string, format: date-time }
+            statusHistory:
+              type: array
+              items:
+                type: object
+                required: [toStatus, changedBy, createdAt]
+                properties:
+                  fromStatus:
+                    oneOf:
+                      - { $ref: '#/components/schemas/OrderStatus' }
+                      - { type: 'null' }
+                  toStatus: { $ref: '#/components/schemas/OrderStatus' }
+                  note: { type: [string, 'null'] }
+                  changedBy:
+                    type: object
+                    required: [id, fullName, role]
+                    properties:
+                      id: { type: integer }
+                      fullName: { type: string }
+                      role: { $ref: '#/components/schemas/Role' }
+                  createdAt: { type: string, format: date-time }
+    OrderPageEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data:
+              allOf:
+                - { $ref: '#/components/schemas/PageMeta' }
+                - type: object
+                  required: [items]
+                  properties:
+                    items: { type: array, items: { $ref: '#/components/schemas/OrderSummary' } }
+    DashboardEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [countsByStatus, completedSales, depositsCollected, orderCount]
+              properties:
+                branchId: { type: [integer, 'null'], description: null means all branches }
+                countsByStatus:
+                  type: object
+                  additionalProperties: { type: integer }
+                  example: { PENDING: 4, CONFIRMED: 2, READY: 1 }
+                orderCount: { type: integer }
+                completedSales: { type: integer, description: 'Sum of totals of COMPLETED orders, RWF' }
+                depositsCollected: { type: integer, description: 'Sum of successful deposit payments, RWF' }
+
+security:
+  - bearerAuth: []

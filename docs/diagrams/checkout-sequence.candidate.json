@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Checkout to completed order",
+    "locale": "en",
+    "output": "docs/diagrams/checkout-sequence.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "buyer",
+      "type": "external",
+      "label": "Buyer",
+      "sublabel": "browser"
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Next.js",
+      "sublabel": "frontend/"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sublabel": "NestJS"
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "Permission guard",
+      "sublabel": "permissions.ts"
+    },
+    {
+      "id": "momo",
+      "type": "external",
+      "label": "MoMo",
+      "sublabel": "simulated"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Prisma"
+    },
+    {
+      "id": "rep",
+      "type": "external",
+      "label": "Branch rep",
+      "sublabel": "dashboard"
+    }
+  ],
+  "segments": [
+    {
+      "from": 158,
+      "to": 420,
+      "label": "Checkout"
+    },
+    {
+      "from": 452,
+      "to": 646,
+      "label": "Deposit (simulated)"
+    },
+    {
+      "from": 678,
+      "to": 872,
+      "label": "Branch processing"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "buyer",
+      "to": "web",
+      "y": 170,
+      "label": "Place order",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "web",
+      "to": "api",
+      "y": 204,
+      "label": "POST /orders",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m3",
+      "from": "api",
+      "to": "guard",
+      "y": 238,
+      "label": "order.create?",
+      "variant": "security"
+    },
+    {
+      "id": "m4",
+      "from": "guard",
+      "to": "api",
+      "y": 272,
+      "label": "BUYER, own",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "api",
+      "to": "db",
+      "y": 306,
+      "label": "read cart + prices",
+      "variant": "default"
+    },
+    {
+      "id": "m6",
+      "from": "db",
+      "to": "api",
+      "y": 340,
+      "label": "items, stock",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "api",
+      "to": "db",
+      "y": 374,
+      "label": "insert order PENDING_PAYMENT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m8",
+      "from": "api",
+      "to": "web",
+      "y": 408,
+      "label": "201 order + deposit",
+      "variant": "return"
+    },
+    {
+      "id": "m9",
+      "from": "buyer",
+      "to": "web",
+      "y": 464,
+      "label": "phone + PIN",
+      "variant": "default"
+    },
+    {
+      "id": "m10",
+      "from": "web",
+      "to": "api",
+      "y": 498,
+      "label": "POST /orders/{n}/deposit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m11",
+      "from": "api",
+      "to": "momo",
+      "y": 532,
+      "label": "charge 30% deposit",
+      "variant": "default"
+    },
+    {
+      "id": "m12",
+      "from": "momo",
+      "to": "api",
+      "y": 566,
+      "label": "SUCCESS (0000 declines)",
+      "variant": "return"
+    },
+    {
+      "id": "m13",
+      "from": "api",
+      "to": "db",
+      "y": 600,
+      "label": "payment, stock, PENDING",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m14",
+      "from": "api",
+      "to": "web",
+      "y": 634,
+      "label": "200 order",
+      "variant": "return"
+    },
+    {
+      "id": "m15",
+      "from": "rep",
+      "to": "api",
+      "y": 690,
+      "label": "POST /orders/{n}/status",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m16",
+      "from": "api",
+      "to": "guard",
+      "y": 724,
+      "label": "order.updateStatus?",
+      "variant": "security"
+    },
+    {
+      "id": "m17",
+      "from": "guard",
+      "to": "api",
+      "y": 758,
+      "label": "own branch only",
+      "variant": "return"
+    },
+    {
+      "id": "m18",
+      "from": "api",
+      "to": "db",
+      "y": 792,
+      "label": "next status + history",
+      "variant": "default"
+    },
+    {
+      "id": "m19",
+      "from": "rep",
+      "to": "api",
+      "y": 826,
+      "label": "POST /orders/{n}/balance",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m20",
+      "from": "api",
+      "to": "db",
+      "y": 860,
+      "label": "save balance payment",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Server owns the money",
+      "items": [
+        "Prices, delivery fee and the 30% deposit are computed by the API, never taken from the browser.",
+        "The database rejects totals that do not add up."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Every call is checked",
+      "items": [
+        "The guard looks up the route's permission in permissions.ts.",
+        "Reps only see and move orders of their own branch."
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Status only moves forward",
+      "items": [
+        "PENDING_PAYMENT, PENDING, CONFIRMED, PREPARING, READY, COMPLETED.",
+        "Each change writes a status history row with who made it."
+      ]
+    }
+  ]
+}
