@@ -114,3 +114,14 @@ describe('profile', () => {
     await ctx.http().get('/api/v1/me/addresses').set(bearer(buyer.token)).expect(403);
   });
 });
+
+describe('token safety', () => {
+  it('the same refresh token used twice at the same moment works only once', async () => {
+    const { refreshToken } = await userWithToken(ctx);
+    const results = await Promise.all([
+      ctx.http().post('/api/v1/auth/refresh').send({ refreshToken }),
+      ctx.http().post('/api/v1/auth/refresh').send({ refreshToken }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
+  });
+});

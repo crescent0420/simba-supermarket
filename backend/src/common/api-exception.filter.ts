@@ -10,7 +10,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse<Response>();
     const error = this.toApiError(exception);
-    if (error.status >= 500) this.logger.error(exception instanceof Error ? exception.stack : exception);
+    if (error.status >= 500) this.logger.error(exception instanceof Error ? `${exception.message} ${JSON.stringify((exception as { errors?: unknown }).errors ?? '')}\n${exception.stack}` : exception);
     res.status(error.status).json({
       success: false,
       error: { code: error.code, message: error.message, ...(error.details !== undefined && { details: error.details }) },
@@ -24,7 +24,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const e = exception as { status?: number; errors?: { path: string; message: string }[]; message?: string; code?: string };
     if (e && Array.isArray(e.errors) && typeof e.status === 'number') {
       const code: ErrorCode = e.status === 404 ? 'NOT_FOUND' : e.status === 405 ? 'NOT_FOUND' : e.status === 401 ? 'UNAUTHENTICATED' : 'VALIDATION_FAILED';
-      if (e.status >= 500) return new ApiError('INTERNAL_ERROR', 'Response does not match the API contract', e.errors);
+      if (e.status >= 500) {
+        // Details go to the server log (see catch()), never to the client.
+        return new ApiError('INTERNAL_ERROR', 'Something went wrong');
+      }
       return new ApiError(code, code === 'VALIDATION_FAILED' ? 'Some fields are invalid' : 'Not found',
         code === 'VALIDATION_FAILED' ? e.errors.map((x) => ({ field: x.path.replace(/^\/(body|query|params)\/?/, ''), message: x.message })) : undefined);
     }

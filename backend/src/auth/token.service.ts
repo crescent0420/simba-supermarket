@@ -46,11 +46,14 @@ export class TokenService {
 
   /** Revokes a valid refresh token and returns its user id, or throws 401. */
   async consumeRefresh(refreshToken: string): Promise<number> {
-    const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refreshToken) } });
-    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
-      throw new ApiError('UNAUTHENTICATED', 'Your session has expired. Please log in again.');
-    }
-    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+    const tokenHash = sha256(refreshToken);
+    // Revoke and check in ONE statement, so two requests with the same token cannot both succeed.
+    const revoked = await this.prisma.refreshToken.updateMany({
+      where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
+      data: { revokedAt: new Date() },
+    });
+    if (revoked.count !== 1) throw new ApiError('UNAUTHENTICATED', 'Your session has expired. Please log in again.');
+    const stored = await this.prisma.refreshToken.findUniqueOrThrow({ where: { tokenHash } });
     return stored.userId;
   }
 
