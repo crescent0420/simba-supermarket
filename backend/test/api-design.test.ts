@@ -2,12 +2,12 @@
 // (src/auth/permissions.ts) and the approved requirements. No database needed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, test } from 'node:test';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { PERMISSIONS, type Permission, type RoleName, scopeFor } from '../src/auth/permissions.js';
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
-const spec = parse(readFileSync(new URL('../../docs/api/openapi.yaml', import.meta.url), 'utf8'));
+const spec = parse(readFileSync(join(__dirname, '../../docs/api/openapi.yaml'), 'utf8'));
 
 interface Operation {
   method: string;
@@ -102,7 +102,7 @@ describe('API design covers the MVP requirements', () => {
   }
 
   test('enums in the API match the database enums', () => {
-    const prisma = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+    const prisma = readFileSync(join(__dirname, '../prisma/schema.prisma'), 'utf8');
     for (const name of ['Role', 'UserStatus', 'FulfilmentType', 'OrderStatus', 'PaymentKind', 'PaymentProvider', 'PaymentStatus']) {
       const block = prisma.match(new RegExp(`enum ${name} \\{([^}]*)\\}`))?.[1] ?? '';
       const dbValues = block.split(/\s+/).filter(Boolean);

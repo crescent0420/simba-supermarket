@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { config } from 'dotenv';
 import { createPrismaClient } from '../src/db.js';
 import { hashPassword } from '../src/common/password.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { slugify } from '../src/common/slug.js';
 
 config({ path: process.env.ENV_FILE ?? '.env', quiet: true });
 
@@ -23,17 +25,8 @@ interface SourceBranch {
   address: string;
 }
 
-// "Cosmetics & Personal Care" -> "cosmetics-and-personal-care"
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 async function readJson<T>(relativePath: string): Promise<T> {
-  return JSON.parse(await readFile(new URL(relativePath, import.meta.url), 'utf8')) as T;
+  return JSON.parse(await readFile(join(__dirname, relativePath), 'utf8')) as T;
 }
 
 // The seed uses upsert everywhere, so running it twice gives the same result.

@@ -1,7 +1,8 @@
 // Database tests for Step 2. Each test proves one rule from docs/plans/2026-12-16-step-2-database.md.
-// Run with `npm run test:db`, which resets and seeds the TEST database first.
+// Run with `npm run test:db`, which migrates and seeds the TEST database first.
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { config } from 'dotenv';
 import { createPrismaClient } from '../src/db.js';
 import { hashPassword } from '../src/common/password.js';
@@ -68,20 +69,23 @@ function orderData(userId: number, branchId: number, overrides: Record<string, u
   };
 }
 
-before(async () => {
+beforeAll(async () => {
   await prisma.$connect();
 });
 
-after(async () => {
+afterAll(async () => {
   await prisma.$disconnect();
 });
 
 describe('seed data', () => {
+  // The API tests add their own categories, branches and admins to this database,
+  // so this test counts only the rows the seed itself makes.
   test('1. seed loads 11 categories, 789 products, 9 branches and 1 admin', async () => {
-    assert.equal(await prisma.category.count(), 11);
+    const branchNames = (JSON.parse(readFileSync(join(__dirname, '../prisma/data/branches.json'), 'utf8')) as { name: string }[]).map((b) => b.name);
+    assert.equal(await prisma.category.count({ where: { products: { some: { legacyId: { not: null } } } } }), 11);
     assert.equal(await prisma.product.count({ where: { legacyId: { not: null } } }), 789);
-    assert.equal(await prisma.branch.count(), 9);
-    assert.equal(await prisma.user.count({ where: { role: Role.ADMIN } }), 1);
+    assert.equal(await prisma.branch.count({ where: { name: { in: branchNames } } }), 9);
+    assert.equal(await prisma.user.count({ where: { role: Role.ADMIN, phone: process.env.SEED_ADMIN_PHONE } }), 1);
   });
 });
 
