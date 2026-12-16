@@ -37,7 +37,7 @@ Generate a JWT secret with `openssl rand -hex 32` (or any 32+ random characters)
 ## Test
 
 ```bash
-npm run test:db     # migrates + seeds the TEST database, then runs every test (85)
+npm run test:db     # migrates + seeds the TEST database, then runs every test (98)
 npm run test:e2e    # only the API tests
 npm run typecheck
 npm run api:lint    # the OpenAPI contract is valid
@@ -55,12 +55,24 @@ The tests refuse to run unless `DATABASE_URL` contains `test`, so they cannot to
 
 ## Business rules that are settings
 
-These were not confirmed yet, so they live in `.env` instead of the code:
+They live in `.env`, so they can change without code.
+
+**Delivery pricing** (approved 2026-12-16, modelled on delivery apps such as Glovo and Uber Eats):
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `DELIVERY_FEE_RWF` | 1000 | Flat delivery fee; pickup is free |
+| `DELIVERY_BASE_FEE_RWF`, `DELIVERY_BASE_KM` | 800, 2 | 800 RWF covers the first 2 km |
+| `DELIVERY_PER_KM_RWF` | 150 | Each further started km |
+| `DELIVERY_MAX_KM` | 15 | Farther than this, delivery is refused (choose pickup or a closer branch) |
+| `DELIVERY_ROAD_FACTOR_PERCENT` | 130 | Road distance = straight-line distance x 1.3 |
+| `SMALL_ORDER_THRESHOLD_RWF`, `SMALL_ORDER_FEE_RWF` | 5000, 500 | Delivery baskets under 5,000 RWF pay 500 RWF more |
+| `FREE_DELIVERY_THRESHOLD_RWF` | 30000 | From 30,000 RWF the delivery fee is 0 |
 | `DEPOSIT_PERCENT` | 30 | Deposit due at checkout, rounded up to a whole franc |
+
+Distance: each branch and each delivery address has a map pin (latitude, longitude). The server measures the
+straight line between them with the Haversine formula (`src/orders/delivery-pricing.ts`) and multiplies by the road
+factor. No paid maps service is needed. `POST /checkout/quote` shows the buyer the breakdown, and checkout saves the
+same numbers on the order. Pickup is free. Branch pins in `prisma/data/branches.json` are approximate sector centres.
 
 Stock goes down when the deposit is paid (not at checkout) and comes back if a paid order is cancelled.
 
@@ -72,4 +84,4 @@ Stock goes down when the deposit is paid (not at checkout) and comes back if a p
 - `src/common/`: errors, envelope, paging, money, slugs, views
 - `prisma/`: schema, migrations (with hand-written CHECK constraints), seed
 - `test/database.test.ts`, `test/api-design.test.ts`: Step 2 and 3 checks
-- `test/e2e/`: API tests per module, plus `routes.e2e.test.ts` (code and contract have the same 43 routes and permissions)
+- `test/e2e/`: API tests per module, plus `routes.e2e.test.ts` (code and contract have the same 44 routes and permissions)

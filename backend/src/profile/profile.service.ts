@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ApiError } from '../common/api-error.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
+import { coordinatePair } from '../common/coordinates.js';
 import { addressView, userInclude, userView } from '../common/views.js';
 import { TokenService } from '../auth/token.service.js';
 
@@ -12,6 +13,8 @@ export interface AddressInput {
   district: string;
   city?: string;
   instructions?: string;
+  latitude?: number;
+  longitude?: number;
   isDefault?: boolean;
 }
 
@@ -82,6 +85,7 @@ export class ProfileService {
 
   /** The full address replaces the old one; missing optional fields are cleared. */
   private clean(input: AddressInput) {
+    coordinatePair(input.latitude, input.longitude);
     return {
       label: input.label,
       street: input.street,
@@ -89,6 +93,8 @@ export class ProfileService {
       district: input.district,
       city: input.city ?? 'Kigali',
       instructions: input.instructions ?? null,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
       isDefault: input.isDefault ?? false,
     };
   }

@@ -3,12 +3,19 @@ import type { OrderStatus, PaymentProvider } from '../generated/prisma/client.js
 import { Me, type CurrentUser } from '../auth/current-user.js';
 import { RequirePermission } from '../auth/require-permission.js';
 import { optionalInt, optionalString } from '../common/query.js';
-import { OrdersService, type CheckoutInput, type DepositInput } from './orders.service.js';
+import { OrdersService, type CheckoutInput, type DepositInput, type QuoteInput } from './orders.service.js';
 
 // The order number in the URL is checked against its pattern by the OpenAPI validator.
 @Controller()
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
+
+  @Post('checkout/quote')
+  @HttpCode(200)
+  @RequirePermission('order.create')
+  quote(@Me() me: CurrentUser, @Body() body: QuoteInput) {
+    return this.orders.quote(me, body);
+  }
 
   @Post('orders')
   @RequirePermission('order.create')

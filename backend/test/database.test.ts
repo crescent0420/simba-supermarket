@@ -157,6 +157,24 @@ describe('orders', () => {
       prisma.order.create({ data: orderData(buyer.id, branch.id, { depositAmount: 500 }) }),
       /orders_deposit_plus_balance_is_total/,
     );
+    // The small-order fee is part of the total (delivery-fee migration).
+    await prisma.order.create({ data: orderData(buyer.id, branch.id, { smallOrderFee: 500, total: 2500, depositAmount: 750, balanceDue: 1750 }) });
+    await expectDbError(
+      prisma.order.create({ data: orderData(buyer.id, branch.id, { smallOrderFee: 500 }) }),
+      /orders_total_adds_up/,
+    );
+  });
+
+  test('map positions come in valid pairs', async () => {
+    const buyer = await makeBuyer();
+    const address = { userId: buyer.id, label: 'Home', street: 'KG 1 Ave', district: 'Gasabo' };
+    await prisma.address.create({ data: { ...address, latitude: -1.95, longitude: 30.06 } });
+    await expectDbError(prisma.address.create({ data: { ...address, latitude: -1.95 } }), /addresses_coordinates_valid/);
+    await expectDbError(prisma.address.create({ data: { ...address, latitude: -95, longitude: 30 } }), /addresses_coordinates_valid/);
+    await expectDbError(
+      prisma.branch.create({ data: { name: `Bad Pin ${Date.now()}`, slug: `bad-pin-${Date.now()}`, district: 'X', address: 'Y', longitude: 30 } }),
+      /branches_coordinates_valid/,
+    );
   });
 
   test('7. a delivery order needs a delivery address', async () => {

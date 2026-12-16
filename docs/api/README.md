@@ -23,7 +23,11 @@ documentation at `/api/docs`. The checkout flow is drawn in
 
 1. **The server computes all money.** The client sends only what it wants (cart lines, branch,
    slot, address). Prices, the delivery fee and the deposit come from the database.
-2. **Delivery fee is a flat 1,000 RWF; deposit is 30% of the total, rounded up.** Pickup is free.
+2. **Delivery is priced like delivery apps** (decided 2026-12-16): 800 RWF for the first 2 km, then 150 RWF per
+   started km, by road distance (straight line from the branch to the buyer's map pin x 1.3), up to 15 km.
+   Delivery orders under 5,000 RWF add a 500 RWF small-order fee; from 30,000 RWF delivery is free.
+   Pickup is free. `POST /checkout/quote` shows the breakdown before checkout. Deposit is 30% of the total, rounded up.
+   All of these numbers are settings in `backend/.env`.
 3. **Stock goes down when the deposit is paid**, not at checkout, so unpaid orders do not lock stock.
    Cancelling a paid order puts the stock back.
 4. **Orders are found by order number** (`SMB-20261216-7K2QD`), not by database id, so ids are not guessable.
@@ -33,7 +37,7 @@ documentation at `/api/docs`. The checkout flow is drawn in
 6. **Products and categories are never deleted**, only deactivated, because past orders point at them.
 7. **Product reads use the slug** (`/products/slug/{slug}`, good for page URLs); writes use the id.
 
-## Endpoints (43)
+## Endpoints (44)
 
 | Area | Method | Path | Permission | Scope | What it does |
 | --- | --- | --- | --- | --- | --- |
@@ -62,6 +66,7 @@ documentation at `/api/docs`. The checkout flow is drawn in
 | Wishlist | `PUT` | `/wishlist/{productId}` | `wishlist.manage` | own | Save a product (doing it twice is harmless) |
 | Wishlist | `DELETE` | `/wishlist/{productId}` | `wishlist.manage` | own | Remove a saved product |
 | Orders | `GET` | `/orders` | `order.read` | own or own-branch or all | Orders the caller may see (buyer own, rep own branch, admin all), newest first |
+| Orders | `POST` | `/checkout/quote` | `order.create` | own | Price the cart before checkout (delivery fee, small-order fee, total, deposit) |
 | Orders | `POST` | `/orders` | `order.create` | own | Check out the cart |
 | Orders | `GET` | `/orders/{orderNumber}` | `order.read` | own or own-branch or all | One order with items, payments and status history |
 | Orders | `POST` | `/orders/{orderNumber}/deposit` | `order.create` | own | Pay the 30% deposit with simulated mobile money |

@@ -43,11 +43,11 @@ function routesInSpec() {
 }
 
 describe('code matches the API design', () => {
-  it('has the same routes as openapi.yaml (43 operations)', () => {
+  it('has the same routes as openapi.yaml (44 operations)', () => {
     const code = [...routesInCode().keys()].sort();
     const spec = [...routesInSpec().keys()].sort();
     expect(code).toEqual(spec);
-    expect(spec).toHaveLength(43);
+    expect(spec).toHaveLength(44);
   });
 
   it('protects each route with the permission named in openapi.yaml', () => {

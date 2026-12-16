@@ -9,14 +9,18 @@ import { depositFor } from '../common/rwf.js';
 import { orderInclude, orderSummaryInclude, orderSummaryView, orderView } from '../common/views.js';
 import type { CurrentUser } from '../auth/current-user.js';
 import { newOrderNumber } from './order-number.js';
+import { priceDelivery } from './delivery-pricing.js';
 
-export interface CheckoutInput {
+export interface QuoteInput {
   branchId: number;
   fulfilmentType: 'PICKUP' | 'DELIVERY';
+  addressId?: number;
+}
+
+export interface CheckoutInput extends QuoteInput {
   slot: string;
   contactName: string;
   contactPhone: string;
-  addressId?: number;
   notes?: string;
 }
 
@@ -70,26 +74,13 @@ export class OrdersService {
   }
 
   // ---------------------------------------------------------------- checkout
-  async checkout(me: CurrentUser, input: CheckoutInput) {
+  /**
+   * Prices the buyer's saved cart for a branch and a way of getting it. Used by both the quote
+   * (nothing saved) and checkout (same numbers, then saved), so the buyer pays what they were shown.
+   */
+  private async priceCart(me: CurrentUser, input: QuoteInput) {
     const branch = await this.prisma.branch.findFirst({ where: { id: input.branchId, isActive: true } });
     if (!branch) throw new ApiError('VALIDATION_FAILED', 'Some fields are invalid', [{ field: 'branchId', message: 'No such open branch' }]);
-
-    // Delivery needs one of the buyer's own saved addresses; it is copied onto the order.
-    let deliveryAddress: string | null = null;
-    let addressId: number | null = null;
-    if (input.fulfilmentType === 'DELIVERY') {
-      const address = input.addressId
-        ? await this.prisma.address.findFirst({ where: { id: input.addressId, userId: me.id } })
-        : null;
-      if (!address) {
-        throw new ApiError('VALIDATION_FAILED', 'Some fields are invalid', [
-          { field: 'addressId', message: 'Choose one of your saved addresses for delivery' },
-        ]);
-      }
-      addressId = address.id;
-      deliveryAddress = [address.street, address.sector, address.district, address.city].filter(Boolean).join(', ');
-      if (address.instructions) deliveryAddress += ` (${address.instructions})`;
-    }
 
     const cart = await this.prisma.cart.findUnique({
       where: { userId: me.id },
@@ -110,39 +101,97 @@ export class OrdersService {
         items: short.map((line) => ({ productId: line.productId, available: line.product.stockQty })),
       });
     }
-
     const lines = cart.items.map((line) => {
       const unitPrice = line.product.discountPrice ?? line.product.price;
       return { productId: line.productId, productName: line.product.name, unitPrice, quantity: line.quantity, lineTotal: unitPrice * line.quantity };
     });
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-    const deliveryFee = input.fulfilmentType === 'DELIVERY' ? this.config.deliveryFee : 0;
-    const total = subtotal + deliveryFee;
-    const depositAmount = depositFor(total, this.config.depositPercent);
 
+    // Pickup: no fees. Delivery: priced by distance from the branch to the buyer's pin.
+    let delivery = { deliveryFee: 0, smallOrderFee: 0, distanceMeters: null as number | null, freeDelivery: false };
+    let address: { id: number; text: string } | null = null;
+    if (input.fulfilmentType === 'DELIVERY') {
+      const saved = input.addressId ? await this.prisma.address.findFirst({ where: { id: input.addressId, userId: me.id } }) : null;
+      if (!saved) {
+        throw new ApiError('VALIDATION_FAILED', 'Some fields are invalid', [
+          { field: 'addressId', message: 'Choose one of your saved addresses for delivery' },
+        ]);
+      }
+      if (saved.latitude === null || saved.longitude === null) {
+        throw new ApiError('VALIDATION_FAILED', 'Some fields are invalid', [
+          { field: 'addressId', message: 'Drop a pin on the map for this address so the delivery distance can be worked out' },
+        ]);
+      }
+      if (branch.latitude === null || branch.longitude === null) {
+        throw new ApiError('CONFLICT', `${branch.name} does not deliver yet. Choose pickup or another branch.`);
+      }
+      const quote = priceDelivery(
+        { latitude: branch.latitude, longitude: branch.longitude },
+        { latitude: saved.latitude, longitude: saved.longitude },
+        subtotal,
+        this.config.delivery,
+      );
+      if (!quote.ok) {
+        throw new ApiError('CONFLICT', `This address is too far from ${branch.name} (more than ${quote.maxKm} km). Choose pickup or a closer branch.`, {
+          distanceMeters: quote.distanceMeters,
+          maxKm: quote.maxKm,
+        });
+      }
+      delivery = quote;
+      let text = [saved.street, saved.sector, saved.district, saved.city].filter(Boolean).join(', ');
+      if (saved.instructions) text += ` (${saved.instructions})`;
+      address = { id: saved.id, text };
+    }
+
+    const total = subtotal + delivery.deliveryFee + delivery.smallOrderFee;
+    const depositAmount = depositFor(total, this.config.depositPercent);
+    return { branch, cart, lines, address, subtotal, ...delivery, total, depositAmount };
+  }
+
+  /** The price breakdown the buyer sees before paying. Nothing is saved. */
+  async quote(me: CurrentUser, input: QuoteInput) {
+    const p = await this.priceCart(me, input);
+    return {
+      itemCount: p.lines.reduce((sum, line) => sum + line.quantity, 0),
+      subtotal: p.subtotal,
+      deliveryFee: p.deliveryFee,
+      smallOrderFee: p.smallOrderFee,
+      total: p.total,
+      depositAmount: p.depositAmount,
+      balanceDue: p.total - p.depositAmount,
+      distanceMeters: p.distanceMeters,
+      freeDelivery: p.freeDelivery,
+      freeDeliveryThreshold: this.config.delivery.freeDeliveryThreshold,
+    };
+  }
+
+  async checkout(me: CurrentUser, input: CheckoutInput) {
+    const p = await this.priceCart(me, input);
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
           orderNumber: await this.unusedOrderNumber(tx),
           userId: me.id,
-          branchId: branch.id,
-          addressId,
+          branchId: p.branch.id,
+          addressId: p.address?.id ?? null,
           fulfilmentType: input.fulfilmentType,
           slot: input.slot,
           contactName: input.contactName.trim(),
           contactPhone: input.contactPhone,
-          deliveryAddress,
+          deliveryAddress: p.address?.text ?? null,
           notes: input.notes ?? null,
-          subtotal,
-          deliveryFee,
-          total,
-          depositAmount,
-          balanceDue: total - depositAmount,
-          items: { create: lines },
+          subtotal: p.subtotal,
+          deliveryFee: p.deliveryFee,
+          smallOrderFee: p.smallOrderFee,
+          distanceMeters: p.distanceMeters,
+          total: p.total,
+          depositAmount: p.depositAmount,
+          balanceDue: p.total - p.depositAmount,
+          items: { create: p.lines },
           statusHistory: { create: { changedById: me.id, fromStatus: null, toStatus: 'PENDING_PAYMENT' } },
         },
       });
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+      await tx.cartItem.deleteMany({ where: { cartId: p.cart.id } });
       return created;
     });
     return this.view(order.id);

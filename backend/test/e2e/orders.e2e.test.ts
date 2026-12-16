@@ -8,6 +8,7 @@ let branchB: number;
 let repA: { token: string };
 let repB: { token: string };
 let categoryId: number;
+let central: { id: number; latitude: number; longitude: number };
 
 beforeAll(async () => {
   ctx = await createTestApp();
@@ -17,7 +18,21 @@ beforeAll(async () => {
   repA = await userWithToken(ctx, 'BRANCH_REP', branchA);
   repB = await userWithToken(ctx, 'BRANCH_REP', branchB);
   categoryId = (await ctx.prisma.category.findFirstOrThrow({ where: { isActive: true } })).id;
+  const kc = await ctx.prisma.branch.findUniqueOrThrow({ where: { slug: 'kigali-central' } });
+  central = { id: kc.id, latitude: kc.latitude!, longitude: kc.longitude! };
 });
+
+/** A map pin `km` kilometres due north of Simba Kigali Central (1 degree of latitude = 111.195 km). */
+const kmNorthOfCentral = (km: number) => ({
+  latitude: Number((central.latitude + km / 111.195).toFixed(6)),
+  longitude: central.longitude,
+});
+
+async function pinnedAddress(token: string, km: number) {
+  const res = await ctx.http().post('/api/v1/me/addresses').set(bearer(token))
+    .send({ label: `${km} km`, street: 'KG 7 Ave', district: 'Gasabo', ...kmNorthOfCentral(km) }).expect(201);
+  return res.body.data.id as number;
+}
 afterAll(async () => {
   await ctx.app.close();
 });
@@ -48,23 +63,44 @@ const pickup = (overrides: Record<string, unknown> = {}) => ({
 const momo = (pin = '1234') => ({ provider: 'MTN_MOMO', payerPhone: '0781234567', pin });
 
 describe('checkout', () => {
-  it('prices from the database, adds the delivery fee, sets the 30% deposit rounded up and empties the cart', async () => {
+  it('prices from the database, adds the distance-based delivery fee, sets the 30% deposit rounded up and empties the cart', async () => {
     const a = await product(2333, 10);
     const buyer = await buyerWithCart([{ productId: a.id, quantity: 3 }]);
+    // A pin 3 km north of Kigali Central: 3 km x 1.3 = 3.9 km by road -> 800 + 2 x 150 = 1,100 RWF.
     const address = (await ctx.http().post('/api/v1/me/addresses').set(bearer(buyer.token))
-      .send({ label: 'Home', street: 'KG 11 Ave', district: 'Gasabo', instructions: 'Blue gate' }).expect(201)).body.data;
+      .send({ label: 'Home', street: 'KG 11 Ave', district: 'Gasabo', instructions: 'Blue gate', ...kmNorthOfCentral(3) }).expect(201)).body.data;
+    expect(address).toMatchObject(kmNorthOfCentral(3));
 
-    const res = await ctx.http().post('/api/v1/orders').set(bearer(buyer.token))
-      .send(pickup({ fulfilmentType: 'DELIVERY', addressId: address.id })).expect(201);
+    const body = pickup({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: address.id });
+    const quote = (await ctx.http().post('/api/v1/checkout/quote').set(bearer(buyer.token)).send(body).expect(200)).body.data;
+    expect(quote).toEqual({
+      itemCount: 3,
+      subtotal: 6999,
+      deliveryFee: 1100,
+      smallOrderFee: 0,
+      total: 8099,
+      depositAmount: 2430, // 30% of 8,099 = 2,429.7, rounded up
+      balanceDue: 5669,
+      distanceMeters: expect.any(Number),
+      freeDelivery: false,
+      freeDeliveryThreshold: 30000,
+    });
+    expect(quote.distanceMeters).toBeGreaterThan(3850);
+    expect(quote.distanceMeters).toBeLessThan(3950);
+
+    const res = await ctx.http().post('/api/v1/orders').set(bearer(buyer.token)).send(body).expect(201);
     const order = res.body.data;
     expect(order.orderNumber).toMatch(/^SMB-\d{8}-[A-Z0-9]{5}$/);
+    // The order charges exactly what the quote showed.
     expect(order).toMatchObject({
       status: 'PENDING_PAYMENT',
-      subtotal: 6999,
-      deliveryFee: 1000,
-      total: 7999,
-      depositAmount: 2400, // 30% of 7,999 = 2,399.7, rounded up
-      balanceDue: 5599,
+      subtotal: quote.subtotal,
+      deliveryFee: quote.deliveryFee,
+      smallOrderFee: quote.smallOrderFee,
+      distanceMeters: quote.distanceMeters,
+      total: quote.total,
+      depositAmount: quote.depositAmount,
+      balanceDue: quote.balanceDue,
       deliveryAddress: 'KG 11 Ave, Gasabo, Kigali (Blue gate)',
     });
     expect(order.items).toEqual([expect.objectContaining({ productId: a.id, unitPrice: 2333, quantity: 3, lineTotal: 6999 })]);
@@ -72,6 +108,59 @@ describe('checkout', () => {
     // Stock is not taken yet, and the cart is empty.
     expect(await stockOf(a.id)).toBe(10);
     expect((await ctx.http().get('/api/v1/cart').set(bearer(buyer.token))).body.data.items).toEqual([]);
+  });
+
+  it('adds the 500 RWF small-order fee under 5,000 RWF and makes delivery free from 30,000 RWF', async () => {
+    const cheap = await product(3000, 10);
+    const small = await buyerWithCart([{ productId: cheap.id, quantity: 1 }]);
+    const smallAddress = await pinnedAddress(small.token, 1);
+    const smallQuote = (await ctx.http().post('/api/v1/checkout/quote').set(bearer(small.token))
+      .send({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: smallAddress }).expect(200)).body.data;
+    // 1 km x 1.3 = 1.3 km: inside the first 2 km.
+    expect(smallQuote).toMatchObject({ subtotal: 3000, deliveryFee: 800, smallOrderFee: 500, total: 4300, depositAmount: 1290 });
+
+    const big = await product(15000, 10);
+    const large = await buyerWithCart([{ productId: big.id, quantity: 2 }]);
+    const farAddress = await pinnedAddress(large.token, 10);
+    const largeQuote = (await ctx.http().post('/api/v1/checkout/quote').set(bearer(large.token))
+      .send({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: farAddress }).expect(200)).body.data;
+    expect(largeQuote).toMatchObject({ subtotal: 30000, deliveryFee: 0, smallOrderFee: 0, total: 30000, freeDelivery: true });
+
+    // Pickup never has fees, even for a small basket.
+    const pickupQuote = (await ctx.http().post('/api/v1/checkout/quote').set(bearer(small.token))
+      .send({ branchId: central.id, fulfilmentType: 'PICKUP' }).expect(200)).body.data;
+    expect(pickupQuote).toMatchObject({ deliveryFee: 0, smallOrderFee: 0, total: 3000, distanceMeters: null });
+  });
+
+  it('refuses delivery that is too far, to an address without a pin, or from a branch without a location', async () => {
+    const a = await product(6000, 10);
+    const buyer = await buyerWithCart([{ productId: a.id, quantity: 1 }]);
+    // 12 km straight = 15.6 km by road: over the 15 km limit.
+    const tooFar = await pinnedAddress(buyer.token, 12);
+    const far = await ctx.http().post('/api/v1/checkout/quote').set(bearer(buyer.token))
+      .send({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: tooFar }).expect(409);
+    expect(far.body.error).toMatchObject({ code: 'CONFLICT', details: { maxKm: 15 } });
+    await ctx.http().post('/api/v1/orders').set(bearer(buyer.token))
+      .send(pickup({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: tooFar })).expect(409);
+
+    const noPin = (await ctx.http().post('/api/v1/me/addresses').set(bearer(buyer.token)).send({ label: 'Old', street: 'KN 1 Rd', district: 'Nyarugenge' }).expect(201)).body.data;
+    const pinMissing = await ctx.http().post('/api/v1/checkout/quote').set(bearer(buyer.token))
+      .send({ branchId: central.id, fulfilmentType: 'DELIVERY', addressId: noPin.id }).expect(400);
+    expect(pinMissing.body.error.details[0].field).toBe('addressId');
+
+    const unmapped = (await ctx.http().post('/api/v1/branches').set(bearer(admin.token))
+      .send({ name: `Unmapped Branch ${Date.now()}`, district: 'Gasabo', address: 'KG 2 Ave' }).expect(201)).body.data;
+    expect(unmapped).toMatchObject({ latitude: null, longitude: null });
+    const near = await pinnedAddress(buyer.token, 1);
+    await ctx.http().post('/api/v1/checkout/quote').set(bearer(buyer.token))
+      .send({ branchId: unmapped.id, fulfilmentType: 'DELIVERY', addressId: near }).expect(409);
+  });
+
+  it('a map pin needs both latitude and longitude, inside valid ranges', async () => {
+    const buyer = await userWithToken(ctx);
+    const half = await ctx.http().post('/api/v1/me/addresses').set(bearer(buyer.token)).send({ label: 'X', street: 'Y', district: 'Z', latitude: -1.95 }).expect(400);
+    expect(half.body.error.details[0].field).toBe('longitude');
+    await ctx.http().post('/api/v1/me/addresses').set(bearer(buyer.token)).send({ label: 'X', street: 'Y', district: 'Z', latitude: -95, longitude: 30 }).expect(400);
   });
 
   it('pickup has no delivery fee; an empty cart is refused', async () => {
