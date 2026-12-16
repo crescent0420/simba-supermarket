@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "Simba Supermarket API (NestJS + Prisma + PostgreSQL). Step 2: database only.",
-  "type": "module",
   "engines": {
     "node": ">=22"
   },
@@ -17,24 +16,69 @@
     "postinstall": "prisma generate",
     "typecheck": "tsc",
     "api:lint": "redocly lint ../docs/api/openapi.yaml --config ../docs/api/redocly.yaml",
-    "test:api": "tsx --test test/api-design.test.ts"
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "test": "jest",
+    "test:e2e": "tsx scripts/test-db.ts e2e",
+    "test:api": "jest test/api-design.test.ts"
   },
   "devDependencies": {
+    "@nestjs/cli": "^11.0.24",
+    "@nestjs/testing": "^11.2.14",
     "@redocly/cli": "^2.94.0",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "@types/swagger-ui-express": "^4.1.8",
+    "jest": "^30.5.2",
     "prisma": "^7.10.1",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "yaml": "^2.9.1"
   },
   "dependencies": {
+    "@nestjs/common": "^11.2.14",
+    "@nestjs/core": "^11.2.14",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/platform-express": "^11.2.14",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
-    "pg": "^8.23.1"
+    "express-openapi-validator": "^5.7.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "swagger-ui-express": "^5.0.1"
   },
   "overrides": {
     "effect": "^3.22.6"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "<rootDir>/test/**/*.test.ts"
+    ],
+    "maxWorkers": 1,
+    "testTimeout": 20000,
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "diagnostics": {
+            "ignoreCodes": [
+              151002
+            ]
+          }
+        }
+      ]
+    }
   }
 }
