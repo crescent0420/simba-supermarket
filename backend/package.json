@@ -15,14 +15,18 @@
     "db:seed": "tsx prisma/seed.ts",
     "test:db": "tsx scripts/test-db.ts",
     "postinstall": "prisma generate",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "api:lint": "redocly lint ../docs/api/openapi.yaml --config ../docs/api/redocly.yaml",
+    "test:api": "tsx --test test/api-design.test.ts"
   },
   "devDependencies": {
+    "@redocly/cli": "^2.94.0",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "yaml": "^2.9.1"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
