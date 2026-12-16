@@ -1,5 +1,5 @@
 // All settings come from environment variables (see .env.example), read once at startup.
-// Business rules that were not confirmed yet (delivery fee, deposit) are settings, not constants.
+// Business rules (delivery pricing, deposit) are settings, not constants, so they can change without code.
 
 function intFromEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -9,13 +9,31 @@ function intFromEnv(name: string, fallback: number): number {
   return value;
 }
 
+/** How delivery is priced, like Glovo or Uber Eats: base + distance, small-order fee, free above a threshold. */
+export interface DeliveryPricing {
+  /** Fee for the first `baseKm` kilometres. */
+  baseFee: number;
+  baseKm: number;
+  /** Fee for each extra kilometre (a started kilometre counts as a whole one). */
+  perKmFee: number;
+  /** Farther than this, delivery is refused. */
+  maxKm: number;
+  /** Roads are not straight: straight-line distance x roadFactorPercent / 100. */
+  roadFactorPercent: number;
+  /** Delivery orders below this subtotal pay `smallOrderFee`. */
+  smallOrderThreshold: number;
+  smallOrderFee: number;
+  /** From this subtotal the delivery fee is 0 (the small-order fee never applies then). */
+  freeDeliveryThreshold: number;
+}
+
 export interface AppConfig {
   port: number;
   corsOrigin: string;
   jwtSecret: string;
   accessTokenSeconds: number;
   refreshTokenDays: number;
-  deliveryFee: number;
+  delivery: DeliveryPricing;
   depositPercent: number;
   validateResponses: boolean;
 }
@@ -33,7 +51,16 @@ export function loadConfig(): AppConfig {
     jwtSecret,
     accessTokenSeconds: intFromEnv('ACCESS_TOKEN_SECONDS', 900),
     refreshTokenDays: intFromEnv('REFRESH_TOKEN_DAYS', 7),
-    deliveryFee: intFromEnv('DELIVERY_FEE_RWF', 1000),
+    delivery: {
+      baseFee: intFromEnv('DELIVERY_BASE_FEE_RWF', 800),
+      baseKm: intFromEnv('DELIVERY_BASE_KM', 2),
+      perKmFee: intFromEnv('DELIVERY_PER_KM_RWF', 150),
+      maxKm: intFromEnv('DELIVERY_MAX_KM', 15),
+      roadFactorPercent: intFromEnv('DELIVERY_ROAD_FACTOR_PERCENT', 130),
+      smallOrderThreshold: intFromEnv('SMALL_ORDER_THRESHOLD_RWF', 5000),
+      smallOrderFee: intFromEnv('SMALL_ORDER_FEE_RWF', 500),
+      freeDeliveryThreshold: intFromEnv('FREE_DELIVERY_THRESHOLD_RWF', 30000),
+    },
     depositPercent,
     // In tests every response is also checked against openapi.yaml.
     validateResponses: process.env.VALIDATE_RESPONSES === 'true',

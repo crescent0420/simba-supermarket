@@ -32,6 +32,7 @@ export function addressView(a: AddressRow) {
     district: a.district,
     city: a.city,
     ...(a.instructions !== null && { instructions: a.instructions }),
+    ...(a.latitude !== null && a.longitude !== null && { latitude: a.latitude, longitude: a.longitude }),
     isDefault: a.isDefault,
   };
 }
@@ -84,6 +85,8 @@ export function branchView(b: BranchRow) {
     address: b.address,
     phone: b.phone,
     openingHours: b.openingHours,
+    latitude: b.latitude,
+    longitude: b.longitude,
     isActive: b.isActive,
   };
 }
@@ -129,6 +132,8 @@ export function orderView(o: OrderRow) {
     notes: o.notes,
     subtotal: o.subtotal,
     deliveryFee: o.deliveryFee,
+    smallOrderFee: o.smallOrderFee,
+    distanceMeters: o.distanceMeters,
     depositAmount: o.depositAmount,
     items: o.items.map((i) => ({
       productId: i.productId,

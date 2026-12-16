@@ -1,11 +1,11 @@
 [
-  { "name": "Simba Kigali Central", "slug": "kigali-central", "district": "Nyarugenge", "address": "KN 4 Avenue, Kigali" },
-  { "name": "Simba Kicukiro", "slug": "kicukiro", "district": "Kicukiro", "address": "Kicukiro Sector, Kigali" },
-  { "name": "Simba Nyamirambo", "slug": "nyamirambo", "district": "Nyarugenge", "address": "Nyamirambo Sector, Kigali" },
-  { "name": "Simba Remera", "slug": "remera", "district": "Gasabo", "address": "Remera Sector, Kigali" },
-  { "name": "Simba Kagarama", "slug": "kagarama", "district": "Kicukiro", "address": "Kagarama Sector, Kigali" },
-  { "name": "Simba Kanombe", "slug": "kanombe", "district": "Kicukiro", "address": "Kanombe Sector, Kigali" },
-  { "name": "Simba Gatsata", "slug": "gatsata", "district": "Gasabo", "address": "Gatsata Sector, Kigali" },
-  { "name": "Simba Kimironko", "slug": "kimironko", "district": "Gasabo", "address": "Kimironko Sector, Kigali" },
-  { "name": "Simba Ruhengeri", "slug": "ruhengeri", "district": "Musanze", "address": "Ruhengeri City, Northern Province" }
+  {"name": "Simba Kigali Central", "slug": "kigali-central", "district": "Nyarugenge", "address": "KN 4 Avenue, Kigali", "latitude": -1.9441, "longitude": 30.0619},
+  {"name": "Simba Kicukiro", "slug": "kicukiro", "district": "Kicukiro", "address": "Kicukiro Sector, Kigali", "latitude": -1.9706, "longitude": 30.1033},
+  {"name": "Simba Nyamirambo", "slug": "nyamirambo", "district": "Nyarugenge", "address": "Nyamirambo Sector, Kigali", "latitude": -1.9783, "longitude": 30.0436},
+  {"name": "Simba Remera", "slug": "remera", "district": "Gasabo", "address": "Remera Sector, Kigali", "latitude": -1.9563, "longitude": 30.1127},
+  {"name": "Simba Kagarama", "slug": "kagarama", "district": "Kicukiro", "address": "Kagarama Sector, Kigali", "latitude": -1.9925, "longitude": 30.1085},
+  {"name": "Simba Kanombe", "slug": "kanombe", "district": "Kicukiro", "address": "Kanombe Sector, Kigali", "latitude": -1.9686, "longitude": 30.17},
+  {"name": "Simba Gatsata", "slug": "gatsata", "district": "Gasabo", "address": "Gatsata Sector, Kigali", "latitude": -1.9213, "longitude": 30.0689},
+  {"name": "Simba Kimironko", "slug": "kimironko", "district": "Gasabo", "address": "Kimironko Sector, Kigali", "latitude": -1.9369, "longitude": 30.1266},
+  {"name": "Simba Ruhengeri", "slug": "ruhengeri", "district": "Musanze", "address": "Ruhengeri City, Northern Province", "latitude": -1.4996, "longitude": 29.6344}
 ]

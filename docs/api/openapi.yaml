@@ -561,6 +561,34 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ---------------------------------------------------------------- Orders
+  /checkout/quote:
+    post:
+      tags: [Orders]
+      operationId: quoteCheckout
+      summary: Price the cart before checkout (delivery fee, small-order fee, total, deposit)
+      description: |
+        Delivery is priced like delivery apps do it (all numbers are server settings):
+        road distance = straight-line distance from the branch to the address pin x 1.3;
+        800 RWF covers the first 2 km, then 150 RWF per started km; more than 15 km is refused.
+        Delivery orders under 5,000 RWF add a 500 RWF small-order fee; from 30,000 RWF delivery is free.
+        Pickup has no fees. Nothing is saved.
+      x-permission: order.create
+      x-scope: own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutQuoteRequest' }
+      responses:
+        '200':
+          description: The price breakdown
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutQuoteEnvelope' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /orders:
     post:
       tags: [Orders]
@@ -568,8 +596,8 @@ paths:
       summary: Check out the cart
       description: |
         Creates an order with status `PENDING_PAYMENT` from the buyer's saved cart, then empties the cart.
-        The server takes prices from the database, checks stock, adds the delivery fee
-        (1,000 RWF for delivery, 0 for pickup) and sets deposit = 30% of the total, rounded up.
+        The server takes prices from the database, checks stock, adds the delivery fees
+        (same rules as `POST /checkout/quote`; pickup is free) and sets deposit = 30% of the total, rounded up.
         Stock is reserved (decreased) when the deposit is paid, not here.
       x-permission: order.create
       x-scope: own
@@ -1104,6 +1132,8 @@ components:
         district: { type: string, maxLength: 50 }
         city: { type: string, maxLength: 50, default: Kigali }
         instructions: { type: string, maxLength: 300 }
+        latitude: { type: number, minimum: -90, maximum: 90, description: Map pin; send together with longitude. Needed for delivery }
+        longitude: { type: number, minimum: -180, maximum: 180 }
         isDefault: { type: boolean, default: false }
     Address:
       allOf:
@@ -1230,6 +1260,8 @@ components:
         address: { type: string }
         phone: { type: [string, 'null'] }
         openingHours: { type: [string, 'null'] }
+        latitude: { type: [number, 'null'], description: null means the branch does not deliver yet }
+        longitude: { type: [number, 'null'] }
         isActive: { type: boolean }
     BranchInput:
       type: object
@@ -1240,6 +1272,8 @@ components:
         address: { type: string, maxLength: 200 }
         phone: { $ref: '#/components/schemas/RwandaPhone' }
         openingHours: { type: string, maxLength: 100 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
     BranchUpdate:
       type: object
       minProperties: 1
@@ -1249,6 +1283,8 @@ components:
         address: { type: string, maxLength: 200 }
         phone: { type: [string, 'null'], pattern: '^07[0-9]{8}$' }
         openingHours: { type: [string, 'null'], maxLength: 100 }
+        latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
+        longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
         isActive: { type: boolean }
     BranchListEnvelope:
       allOf:
@@ -1296,6 +1332,33 @@ components:
         contactPhone: { $ref: '#/components/schemas/RwandaPhone' }
         addressId: { type: integer, description: Required for DELIVERY; a saved address of the buyer }
         notes: { type: string, maxLength: 300 }
+    CheckoutQuoteRequest:
+      type: object
+      required: [branchId, fulfilmentType]
+      properties:
+        branchId: { type: integer }
+        fulfilmentType: { $ref: '#/components/schemas/FulfilmentType' }
+        addressId: { type: integer, description: Required for DELIVERY; a saved address of the buyer with a map pin }
+    CheckoutQuote:
+      type: object
+      required: [itemCount, subtotal, deliveryFee, smallOrderFee, total, depositAmount, balanceDue, distanceMeters, freeDelivery, freeDeliveryThreshold]
+      properties:
+        itemCount: { type: integer }
+        subtotal: { type: integer }
+        deliveryFee: { type: integer }
+        smallOrderFee: { type: integer }
+        total: { type: integer }
+        depositAmount: { type: integer }
+        balanceDue: { type: integer }
+        distanceMeters: { type: [integer, 'null'], description: Estimated road distance; null for pickup }
+        freeDelivery: { type: boolean, description: True when the subtotal reached the free-delivery threshold }
+        freeDeliveryThreshold: { type: integer, description: 'Subtotal from which delivery is free, so the shop can show "add X RWF for free delivery"' }
+    CheckoutQuoteEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessBase' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/CheckoutQuote' }
     DepositRequest:
       type: object
       required: [provider, payerPhone, pin]
@@ -1324,7 +1387,7 @@ components:
       allOf:
         - { $ref: '#/components/schemas/OrderSummary' }
         - type: object
-          required: [slot, contactPhone, subtotal, deliveryFee, depositAmount, items, payments, statusHistory]
+          required: [slot, contactPhone, subtotal, deliveryFee, smallOrderFee, depositAmount, items, payments, statusHistory]
           properties:
             slot: { type: string }
             contactPhone: { type: string }
@@ -1332,6 +1395,8 @@ components:
             notes: { type: [string, 'null'] }
             subtotal: { type: integer }
             deliveryFee: { type: integer }
+            smallOrderFee: { type: integer }
+            distanceMeters: { type: [integer, 'null'] }
             depositAmount: { type: integer }
             items:
               type: array

@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ApiError } from '../common/api-error.js';
 import { paging, type Page } from '../common/paging.js';
 import { slugify } from '../common/slug.js';
+import { coordinatePair } from '../common/coordinates.js';
 import { branchView, categoryView, productInclude, productView } from '../common/views.js';
 
 export interface ProductQuery {
@@ -41,6 +42,8 @@ export interface BranchInput {
   address: string;
   phone?: string | null;
   openingHours?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   isActive?: boolean;
 }
 
@@ -248,10 +251,20 @@ export class CatalogueService {
   }
 
   async createBranch(input: BranchInput) {
+    coordinatePair(input.latitude, input.longitude);
     const name = input.name.trim();
     await this.requireFreeName('branch', name);
     const branch = await this.prisma.branch.create({
-      data: { name, slug: slugify(name), district: input.district, address: input.address, phone: input.phone, openingHours: input.openingHours },
+      data: {
+        name,
+        slug: slugify(name),
+        district: input.district,
+        address: input.address,
+        phone: input.phone,
+        openingHours: input.openingHours,
+        latitude: input.latitude,
+        longitude: input.longitude,
+      },
     });
     return branchView(branch);
   }
@@ -259,6 +272,8 @@ export class CatalogueService {
   async updateBranch(id: number, input: Partial<BranchInput>) {
     const existing = await this.prisma.branch.findUnique({ where: { id } });
     if (!existing) throw ApiError.notFound('Branch');
+    // Moving the pin means sending both numbers (or both null to stop delivering from this branch).
+    if (input.latitude !== undefined || input.longitude !== undefined) coordinatePair(input.latitude ?? null, input.longitude ?? null);
     const name = input.name?.trim();
     if (name && name !== existing.name) await this.requireFreeName('branch', name);
     const branch = await this.prisma.branch.update({
@@ -269,6 +284,8 @@ export class CatalogueService {
         address: input.address,
         phone: input.phone,
         openingHours: input.openingHours,
+        latitude: input.latitude,
+        longitude: input.longitude,
         isActive: input.isActive,
       },
     });

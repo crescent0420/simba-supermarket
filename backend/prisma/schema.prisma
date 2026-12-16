@@ -94,6 +94,9 @@ model Address {
   district     String
   city         String   @default("Kigali")
   instructions String?
+  // Pin dropped by the buyer (or their phone's location). Needed for delivery.
+  latitude     Float?
+  longitude    Float?
   isDefault    Boolean  @default(false) @map("is_default")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -130,6 +133,9 @@ model Branch {
   address      String
   phone        String?
   openingHours String?  @map("opening_hours")
+  // Map position, used to work out delivery distance. Null = this branch does not deliver yet.
+  latitude     Float?
+  longitude    Float?
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -250,6 +256,10 @@ model Order {
   notes           String?
   subtotal        Int
   deliveryFee     Int            @default(0) @map("delivery_fee")
+  // Extra fee on small delivery orders; 0 for pickup.
+  smallOrderFee   Int            @default(0) @map("small_order_fee")
+  // Estimated road distance from the branch, in metres (delivery only).
+  distanceMeters  Int?           @map("distance_meters")
   total           Int
   depositAmount   Int            @map("deposit_amount")
   balanceDue      Int            @map("balance_due")

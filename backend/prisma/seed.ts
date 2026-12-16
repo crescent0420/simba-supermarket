@@ -23,6 +23,8 @@ interface SourceBranch {
   slug: string;
   district: string;
   address: string;
+  latitude: number;
+  longitude: number;
 }
 
 async function readJson<T>(relativePath: string): Promise<T> {
