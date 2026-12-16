@@ -8,3 +8,5 @@ node_modules
 *.log
 dist
 build
+/playwright-report
+/test-results

@@ -1,116 +1,55 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useCart } from '@/lib/cartContext';
-import { useTranslation } from '@/lib/i18n';
-import { Check } from 'lucide-react';
+import type { CheckoutQuote } from '@/lib/api/types';
+import { km, rwf } from '@/lib/format';
+import { Notice, Spinner } from '@/components/ui';
 
-interface DeliveryDetails {
-  fullName: string;
-  phone: string;
-  address: string;
-  notes?: string;
-}
-
-interface CheckoutStep3Props {
-  deliveryDetails: DeliveryDetails;
-  onBackToShopping: () => void;
-}
-
-export default function CheckoutStep3({ deliveryDetails, onBackToShopping }: CheckoutStep3Props) {
-  const { state } = useCart();
-  const { t } = useTranslation();
-  const [orderNumber, setOrderNumber] = useState('');
-  const [showCheckmark, setShowCheckmark] = useState(false);
-
-  useEffect(() => {
-    async function createOrder() {
-      try {
-        const response = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            items: state.items,
-            deliveryDetails,
-            total: state.total,
-          }),
-        });
-
-        const data = await response.json();
-        if (data.orderId) {
-          setOrderNumber(data.orderId);
-        }
-      } catch {
-        setOrderNumber(Math.random().toString(36).substring(2, 8).toUpperCase());
-      }
-    }
-
-    createOrder();
-  }, [state.items, deliveryDetails, state.total]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowCheckmark(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const DELIVERY_FEE = 500;
-  const grandTotal = state.total + DELIVERY_FEE;
+/** Step 3: the price from the server (POST /checkout/quote). The browser never adds up fees itself. */
+export default function CheckoutStep3({
+  quote,
+  loading,
+  error,
+  isDelivery,
+}: {
+  quote: CheckoutQuote | null;
+  loading: boolean;
+  error: string | null;
+  isDelivery: boolean;
+}) {
+  const row = (label: string, value: string, strong = false) => (
+    <div className={strong ? 'flex justify-between border-t border-line pt-2 font-bold' : 'flex justify-between'}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+  const toFree = quote ? quote.freeDeliveryThreshold - quote.subtotal : 0;
 
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-lg text-center">
-      <div className="mb-6 flex justify-center">
-        <div
-          className={`flex h-20 w-20 items-center justify-center rounded-full bg-green-100 transition-all duration-700 ${
-            showCheckmark ? 'scale-100' : 'scale-0'
-          }`}
-        >
-          <Check
-            className={`h-12 w-12 text-green-600 transition-all duration-700 ${
-              showCheckmark ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        </div>
-      </div>
-
-      <h2 className="mb-2 text-2xl font-bold text-simba-dark">
-        {t.checkout.orderConfirmed}
+    <section aria-labelledby="price-title" aria-live="polite" className="flex flex-col gap-3">
+      <h2 id="price-title" className="font-heading text-lg font-semibold">
+        3. Price
       </h2>
-      <p className="mb-6 text-stone-500">
-        {t.checkout.orderConfirmedSubtitle}
-      </p>
-
-      <div className="mb-6 rounded-xl bg-simba-cream p-4 text-left">
-        <p className="mb-2 text-sm text-stone-500">{t.checkout.orderNumber}</p>
-        <p className="text-xl font-bold text-simba-dark">
-          #{orderNumber || '...'}
-        </p>
-
-        <div className="mt-4 space-y-2">
-          {state.items.map((item) => (
-            <div key={item.product.id} className="flex justify-between text-sm">
-              <span className="text-stone-600">
-                {item.product.name} x{item.quantity}
-              </span>
-              <span className="text-simba-dark">
-                {(item.product.price * item.quantity).toLocaleString('en-RW')} RWF
-              </span>
-            </div>
-          ))}
-          <div className="flex justify-between border-t border-stone-200 pt-2 font-bold">
-            <span className="text-simba-dark">{t.checkout.total}</span>
-            <span className="text-simba-orange">
-              {grandTotal.toLocaleString('en-RW')} RWF
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <button
-        onClick={onBackToShopping}
-        className="w-full rounded-xl bg-simba-orange py-3 text-base font-semibold text-white transition-all hover:bg-orange-700"
-      >
-        {t.checkout.backToShopping}
-      </button>
-    </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!quote && !error && (loading ? <Spinner label="Working out the price" /> : <p className="text-muted">Choose a branch{isDelivery ? ' and an address' : ''} to see the price.</p>)}
+      {quote && (
+        <>
+          <dl className="flex flex-col gap-2">
+            {row(`Items (${quote.itemCount})`, rwf(quote.subtotal))}
+            {isDelivery &&
+              row(
+                `Delivery${quote.distanceMeters !== null ? ` (about ${km(quote.distanceMeters)})` : ''}`,
+                quote.freeDelivery ? 'Free' : rwf(quote.deliveryFee),
+              )}
+            {quote.smallOrderFee > 0 && row('Small order fee', rwf(quote.smallOrderFee))}
+            {row('Total', rwf(quote.total), true)}
+            {row('Deposit to pay now', rwf(quote.depositAmount))}
+            {row('Balance at pickup or delivery', rwf(quote.balanceDue))}
+          </dl>
+          {isDelivery && !quote.freeDelivery && toFree > 0 && (
+            <Notice>Add {rwf(toFree)} more to get free delivery.</Notice>
+          )}
+        </>
+      )}
+    </section>
   );
 }

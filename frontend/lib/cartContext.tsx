@@ -1,131 +1,202 @@
 'use client';
 
-import { createContext, useContext, useReducer, useEffect, useState, ReactNode } from 'react';
-import { Product } from '@/lib/types';
+// One cart for the whole site, whoever is shopping:
+// - a guest's cart lives in this browser (localStorage), priced from the product data shown
+// - a logged-in buyer's cart lives on the server (/cart), always priced from the database
+// - when a guest logs in as a buyer, the browser cart is merged into the server cart
+// Staff and admins have no cart (the permission matrix gives cart.manage to buyers only).
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError, api } from './api/client';
+import type { Cart, CartLine, Product } from './api/types';
+import { useAuth } from './auth';
 
-interface CartItem {
+const STORAGE_KEY = 'simba-cart-v2';
+const MAX_QUANTITY = 99;
+
+interface StoredLine {
   product: Product;
   quantity: number;
 }
 
 interface CartState {
-  items: CartItem[];
-  total: number;
+  lines: CartLine[];
+  itemCount: number;
+  subtotal: number;
+  /** False for staff and admins. */
+  canShop: boolean;
+  /** False until the buyer's saved cart has arrived from the server. */
+  loaded: boolean;
+  /** Product ids the server could not add when the guest cart was merged. */
+  skipped: number[];
+  busy: boolean;
+  error: string | null;
+  add: (product: Product, quantity?: number) => Promise<boolean>;
+  setQuantity: (productId: number, quantity: number) => Promise<void>;
+  remove: (productId: number) => Promise<void>;
+  reload: () => Promise<void>;
+  quantityOf: (productId: number) => number;
 }
 
-type CartAction =
-  | { type: 'ADD_ITEM'; payload: Product }
-  | { type: 'REMOVE_ITEM'; payload: number }
-  | { type: 'UPDATE_QUANTITY'; payload: { productId: number; quantity: number } }
-  | { type: 'CLEAR_CART' }
-  | { type: 'HYDRATE'; payload: CartState };
+const CartContext = createContext<CartState | null>(null);
 
-interface CartContextType {
-  state: CartState;
-  dispatch: React.Dispatch<CartAction>;
-}
-
-const CartContext = createContext<CartContextType | undefined>(undefined);
-
-function cartReducer(state: CartState, action: CartAction): CartState {
-  switch (action.type) {
-    case 'ADD_ITEM': {
-      const existingItem = state.items.find(
-        (item) => item.product.id === action.payload.id
-      );
-      let newItems: CartItem[];
-      if (existingItem) {
-        newItems = state.items.map((item) =>
-          item.product.id === action.payload.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      } else {
-        newItems = [...state.items, { product: action.payload, quantity: 1 }];
-      }
-      const newTotal = newItems.reduce(
-        (sum, item) => sum + item.product.price * item.quantity,
-        0
-      );
-      return { items: newItems, total: newTotal };
-    }
-    case 'REMOVE_ITEM': {
-      const newItems = state.items.filter(
-        (item) => item.product.id !== action.payload
-      );
-      const newTotal = newItems.reduce(
-        (sum, item) => sum + item.product.price * item.quantity,
-        0
-      );
-      return { items: newItems, total: newTotal };
-    }
-    case 'UPDATE_QUANTITY': {
-      if (action.payload.quantity <= 0) {
-        const newItems = state.items.filter(
-          (item) => item.product.id !== action.payload.productId
-        );
-        const newTotal = newItems.reduce(
-          (sum, item) => sum + item.product.price * item.quantity,
-          0
-        );
-        return { items: newItems, total: newTotal };
-      }
-      const newItems = state.items.map((item) =>
-        item.product.id === action.payload.productId
-          ? { ...item, quantity: action.payload.quantity }
-          : item
-      );
-      const newTotal = newItems.reduce(
-        (sum, item) => sum + item.product.price * item.quantity,
-        0
-      );
-      return { items: newItems, total: newTotal };
-    }
-    case 'CLEAR_CART':
-      return { items: [], total: 0 };
-    case 'HYDRATE':
-      return action.payload;
-    default:
-      return state;
+function readStored(): StoredLine[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((l) => l?.product?.id && Number.isInteger(l.quantity)) : [];
+  } catch {
+    return [];
   }
 }
 
-const STORAGE_KEY = 'simba-cart';
+const toLines = (stored: StoredLine[]): CartLine[] =>
+  stored.map((l) => ({ product: l.product, quantity: l.quantity, lineTotal: l.product.currentPrice * l.quantity }));
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, { items: [], total: 0 });
-  const [hydrated, setHydrated] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const isBuyer = user?.role === 'BUYER';
+  const canShop = !user || isBuyer;
 
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        dispatch({ type: 'HYDRATE', payload: parsed });
-      } catch {
-        // ignore
-      }
-    }
-    setHydrated(true);
+  const [guestLines, setGuestLines] = useState<StoredLine[]>([]);
+  // The server cart is stored with the id of the buyer it belongs to, so after a logout (or a
+  // different buyer logging in) the old cart is simply ignored instead of shown for a moment.
+  const [cartState, setCartState] = useState<{ owner: number; cart: Cart } | null>(null);
+  const userId = user?.id;
+  const serverCart = cartState && cartState.owner === userId ? cartState.cart : null;
+  const setServerCart = useCallback((cart: Cart) => {
+    if (userId !== undefined) setCartState({ owner: userId, cart });
+  }, [userId]);
+  const [skipped, setSkipped] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const merged = useRef<number | null>(null);
+
+  // localStorage only exists in the browser, so the guest cart is read after the first render
+  // (reading it during render would make the server HTML and the browser HTML differ).
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setGuestLines(readStored()), []);
+
+  const saveGuest = useCallback((lines: StoredLine[]) => {
+    setGuestLines(lines);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
   }, []);
 
-  useEffect(() => {
-    if (hydrated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-  }, [state, hydrated]);
+  const reload = useCallback(async () => {
+    if (!isBuyer) return;
+    setServerCart(await api<Cart>('GET', '/cart'));
+  }, [isBuyer, setServerCart]);
 
-  return (
-    <CartContext.Provider value={{ state, dispatch }}>
-      {children}
-    </CartContext.Provider>
+  // After login as a buyer: merge the browser cart once, then use the server cart.
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isBuyer || !user) {
+      merged.current = null;
+      return;
+    }
+    if (merged.current === user.id) return;
+    merged.current = user.id;
+    const local = readStored();
+    const run = local.length
+      ? api<Cart>('POST', '/cart/merge', { items: local.map((l) => ({ productId: l.product.id, quantity: l.quantity })) }).then((cart) => {
+          saveGuest([]);
+          setSkipped(cart.skipped ?? []);
+          return cart;
+        })
+      : api<Cart>('GET', '/cart');
+    run.then(setServerCart).catch(() => setError('Could not load your cart. Please refresh the page.'));
+  }, [authLoading, isBuyer, user, saveGuest, setServerCart]);
+
+  const fail = (e: unknown) => {
+    setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+  };
+
+  const add = useCallback(
+    async (product: Product, quantity = 1) => {
+      setError(null);
+      if (!canShop) return false;
+      if (!isBuyer) {
+        const lines = readStored();
+        const existing = lines.find((l) => l.product.id === product.id);
+        const next = Math.min((existing?.quantity ?? 0) + quantity, MAX_QUANTITY);
+        saveGuest(existing ? lines.map((l) => (l.product.id === product.id ? { product, quantity: next } : l)) : [...lines, { product, quantity }]);
+        return true;
+      }
+      setBusy(true);
+      try {
+        setServerCart(await api<Cart>('POST', '/cart/items', { productId: product.id, quantity }));
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [canShop, isBuyer, saveGuest, setServerCart],
   );
+
+  const setQuantity = useCallback(
+    async (productId: number, quantity: number) => {
+      setError(null);
+      const q = Math.max(1, Math.min(quantity, MAX_QUANTITY));
+      if (!isBuyer) {
+        saveGuest(readStored().map((l) => (l.product.id === productId ? { ...l, quantity: q } : l)));
+        return;
+      }
+      setBusy(true);
+      try {
+        setServerCart(await api<Cart>('PATCH', `/cart/items/${productId}`, { quantity: q }));
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [isBuyer, saveGuest, setServerCart],
+  );
+
+  const remove = useCallback(
+    async (productId: number) => {
+      setError(null);
+      if (!isBuyer) {
+        saveGuest(readStored().filter((l) => l.product.id !== productId));
+        return;
+      }
+      setBusy(true);
+      try {
+        setServerCart(await api<Cart>('DELETE', `/cart/items/${productId}`));
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [isBuyer, saveGuest, setServerCart],
+  );
+
+  const value = useMemo<CartState>(() => {
+    const lines = isBuyer ? (serverCart?.items ?? []) : canShop ? toLines(guestLines) : [];
+    return {
+      lines,
+      itemCount: lines.reduce((s, l) => s + l.quantity, 0),
+      subtotal: lines.reduce((s, l) => s + l.lineTotal, 0),
+      canShop,
+      loaded: !isBuyer || serverCart !== null,
+      skipped,
+      busy,
+      error,
+      add,
+      setQuantity,
+      remove,
+      reload,
+      quantityOf: (id: number) => lines.find((l) => l.product.id === id)?.quantity ?? 0,
+    };
+  }, [isBuyer, serverCart, canShop, guestLines, skipped, busy, error, add, setQuantity, remove, reload]);
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart() {
-  const context = useContext(CartContext);
-  if (!context) {
-    throw new Error('useCart must be used within CartProvider');
-  }
-  return context;
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used inside <CartProvider>');
+  return ctx;
 }

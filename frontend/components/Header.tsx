@@ -1,123 +1,110 @@
 'use client';
 
-import { ShoppingCart, Sun, Moon, Menu, X, Home } from 'lucide-react';
-import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import clsx from 'clsx';
+import { LogOut, Menu, Search, ShoppingBasket, User, X } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cartContext';
-import { useTranslation, Language } from '@/lib/i18n';
-import { useTheme } from '@/lib/theme';
-import CartDrawer from './CartDrawer';
+
+/** Links depend on the role, mirroring the permission matrix. */
+function navFor(role: string | undefined) {
+  const links = [{ href: '/shop', label: 'Shop' }, { href: '/branches', label: 'Branches' }];
+  if (!role || role === 'BUYER') links.push({ href: '/account/orders', label: 'My orders' });
+  if (role === 'BRANCH_REP' || role === 'ADMIN') links.push({ href: '/staff', label: 'Staff' });
+  if (role === 'ADMIN') links.push({ href: '/admin/products', label: 'Admin' });
+  return links;
+}
 
 export default function Header() {
-  const { state } = useCart();
-  const { language, setLanguage, t } = useTranslation();
-  const { theme, toggleTheme } = useTheme();
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, loading, logout } = useAuth();
+  const { itemCount, canShop } = useCart();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const links = navFor(user?.role);
 
-  const itemCount = state.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  const languages: Language[] = ['en', 'fr', 'rw'];
-  const langLabels = { en: 'EN', fr: 'FR', rw: 'RW' };
+  const search = (form: FormData) => {
+    const q = String(form.get('q') ?? '').trim();
+    router.push(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
+    setOpen(false);
+  };
 
   return (
-    <>
-      <header className="sticky top-0 z-50 h-[62px] border-b border-[rgba(232,98,10,0.12)] bg-white/80 dark:bg-[#111]/80 backdrop-blur-[14px] px-[3%]">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-[#E8620A]">
-              <span className="text-white" style={{ fontFamily: 'var(--font-syne)', fontWeight: 800 }}>S</span>
-            </div>
-            <span className="text-lg text-[#0e0c0a] dark:text-white" style={{ fontFamily: 'var(--font-syne)', fontWeight: 700 }}>Simba 2.0</span>
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <Link href="/" className="font-heading text-xl font-bold text-brand" aria-label="Simba Supermarket, home">
+          Simba
+        </Link>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-6">
-            <Link href="/shop" className="text-sm text-[#0e0c0a] dark:text-white hover:text-[#E8620A] transition-colors">
-              {t.hero?.ctaPrimary || 'Shop'}
+        <form action={search} role="search" className="relative hidden flex-1 md:block">
+          <label htmlFor="header-search" className="sr-only">Search products</label>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input id="header-search" name="q" type="search" placeholder="Search 789 products" className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3" />
+        </form>
+
+        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} aria-current={pathname.startsWith(l.href) ? 'page' : undefined}
+              className={clsx('rounded-lg px-3 py-2 font-semibold hover:bg-brand-soft', pathname.startsWith(l.href) && 'text-brand')}>
+              {l.label}
             </Link>
-            <Link href="/auth" className="text-sm text-[#0e0c0a] dark:text-white hover:text-[#E8620A] transition-colors">
-              {t.nav?.signIn || 'Sign In'}
-            </Link>
-            <Link href="/auth?tab=register" className="text-sm text-[#0e0c0a] dark:text-white hover:text-[#E8620A] transition-colors">
-              {t.nav?.register || 'Register'}
-            </Link>
-          </nav>
+          ))}
+        </nav>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-2">
-            {/* Language Switcher */}
-            <div className="flex">
-              {languages.map((lang) => (
-                <button
-                  key={lang}
-                  onClick={() => setLanguage(lang)}
-                  className={`px-2 py-1 text-xs font-medium transition-colors ${
-                    language === lang
-                      ? 'text-[#E8620A] border-[#E8620A]'
-                      : 'text-[#6b6560] dark:text-[#aaa] border-transparent hover:border-[rgba(232,98,10,0.3)]'
-                  }`}
-                  style={{
-                    borderRadius: '20px',
-                    border: '1.5px solid transparent',
-                  }}
-                >
-                  {langLabels[lang]}
-                </button>
-              ))}
-            </div>
-
-            {/* Dark Mode Toggle */}
-            <button
-              onClick={toggleTheme}
-              className="flex h-8 w-8 items-center justify-center border border-[rgba(14,12,10,0.12)] dark:border-[#333] rounded-[9px] text-[#0e0c0a] dark:text-white hover:border-[#E8620A] transition-colors"
-            >
-              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
-
-            {/* Cart Button */}
-            <button
-              onClick={() => setIsCartOpen(true)}
-              className="flex h-8 w-8 items-center justify-center bg-[#E8620A] rounded-[9px] text-white relative"
-            >
-              <ShoppingCart className="h-4 w-4" />
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
+          {canShop && (
+            <Link href="/cart" className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={`Cart, ${itemCount} items`}>
+              <ShoppingBasket className="size-5" aria-hidden />
               {itemCount > 0 && (
-                <span className="absolute -right-[6px] -top-[6px] flex h-[17px] w-[17px] items-center justify-center rounded-full bg-black text-white text-xs">
-                  {itemCount > 9 ? '9+' : itemCount}
-                </span>
+                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-bold leading-5 text-white">{itemCount}</span>
               )}
-            </button>
-
-            {/* Mobile Menu Toggle */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="flex h-8 w-8 items-center justify-center md:hidden text-[#0e0c0a] dark:text-white"
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
+            </Link>
+          )}
+          {!loading && (user ? (
+            <div className="hidden items-center gap-1 md:flex">
+              <Link href="/account" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold hover:bg-brand-soft">
+                <User className="size-4" aria-hidden />
+                {user.fullName.split(' ')[0]}
+              </Link>
+              <button type="button" onClick={() => logout().then(() => router.push('/'))} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label="Log out">
+                <LogOut className="size-4" aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-strong md:inline-flex">
+              Log in
+            </Link>
+          ))}
+          <button type="button" className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft md:hidden"
+            aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
+            {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+          </button>
         </div>
-      </header>
+      </div>
 
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 top-[62px] z-40 bg-white dark:bg-[#111] p-4 md:hidden">
-          <nav className="flex flex-col gap-4">
-            <Link href="/shop" className="text-lg text-[#0e0c0a] dark:text-white" onClick={() => setMobileMenuOpen(false)}>
-              {t.hero?.ctaPrimary || 'Shop'}
-            </Link>
-            <Link href="/auth" className="text-lg text-[#0e0c0a] dark:text-white" onClick={() => setMobileMenuOpen(false)}>
-              {t.nav?.signIn || 'Sign In'}
-            </Link>
-            <Link href="/auth?tab=register" className="text-lg text-[#0e0c0a] dark:text-white" onClick={() => setMobileMenuOpen(false)}>
-              {t.nav?.register || 'Register'}
-            </Link>
+      {open && (
+        <div id="mobile-menu" className="border-t border-line px-4 pb-4 md:hidden">
+          <form action={search} role="search" className="py-3">
+            <label htmlFor="mobile-search" className="sr-only">Search products</label>
+            <input id="mobile-search" name="q" type="search" placeholder="Search products" className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3" />
+          </form>
+          <nav aria-label="Mobile" className="flex flex-col">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold hover:bg-brand-soft">{l.label}</Link>
+            ))}
+            {user ? (
+              <>
+                <Link href="/account" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold hover:bg-brand-soft">My account</Link>
+                <button type="button" onClick={() => logout().then(() => { setOpen(false); router.push('/'); })} className="rounded-lg px-2 py-3 text-left font-semibold hover:bg-brand-soft">Log out</button>
+              </>
+            ) : (
+              <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold text-brand hover:bg-brand-soft">Log in or create an account</Link>
+            )}
           </nav>
         </div>
       )}
-
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
-    </>
+    </header>
   );
 }

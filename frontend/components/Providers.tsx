@@ -1,15 +1,12 @@
 'use client';
 
+import { AuthProvider } from '@/lib/auth';
 import { CartProvider } from '@/lib/cartContext';
-import { LanguageProvider } from '@/lib/i18n';
-import { ThemeProvider } from '@/lib/theme';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <CartProvider>{children}</CartProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+    <AuthProvider>
+      <CartProvider>{children}</CartProvider>
+    </AuthProvider>
   );
 }

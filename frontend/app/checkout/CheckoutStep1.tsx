@@ -1,146 +1,117 @@
 'use client';
 
-import { useState } from 'react';
-import { useTranslation } from '@/lib/i18n';
+import Link from 'next/link';
+import { MapPin, Store, Truck } from 'lucide-react';
+import clsx from 'clsx';
+import type { Address, Branch } from '@/lib/api/types';
+import { SelectField } from '@/components/ui';
 
-interface DeliveryDetails {
-  fullName: string;
-  phone: string;
-  address: string;
-  notes: string;
-}
+export type Fulfilment = 'PICKUP' | 'DELIVERY';
 
-interface CheckoutStep1Props {
-  deliveryDetails: DeliveryDetails;
-  onNext: (details: DeliveryDetails) => void;
-}
+const hasPin = (x: { latitude?: number | null; longitude?: number | null }) =>
+  x.latitude !== undefined && x.latitude !== null && x.longitude !== undefined && x.longitude !== null;
 
+/** Step 1: pickup or delivery, which branch, and (for delivery) which saved address. */
 export default function CheckoutStep1({
-  deliveryDetails,
-  onNext,
-}: CheckoutStep1Props) {
-  const { t } = useTranslation();
-  const [form, setForm] = useState<DeliveryDetails>(deliveryDetails);
-  const [errors, setErrors] = useState<Partial<DeliveryDetails>>({});
+  branches,
+  addresses,
+  fulfilment,
+  branchId,
+  addressId,
+  onChange,
+}: {
+  branches: Branch[];
+  addresses: Address[];
+  fulfilment: Fulfilment;
+  branchId: number | null;
+  addressId: number | null;
+  onChange: (next: { fulfilment?: Fulfilment; branchId?: number | null; addressId?: number | null }) => void;
+}) {
+  // A branch without a map pin cannot price a delivery yet (the API refuses it), so it is not offered.
+  const choices = fulfilment === 'DELIVERY' ? branches.filter(hasPin) : branches;
+  const pinned = addresses.filter(hasPin);
 
-  const validatePhone = (phone: string) => {
-    return /^07\d{8}$/.test(phone);
-  };
-
-  const handleBlur = (field: keyof DeliveryDetails) => {
-    const newErrors = { ...errors };
-    if (field === 'fullName' && !form.fullName.trim()) {
-      newErrors.fullName = t.checkout.errors.nameRequired;
-    } else if (field === 'phone' && !validatePhone(form.phone)) {
-      newErrors.phone = t.checkout.errors.phoneInvalid;
-    } else if (field === 'address' && !form.address.trim()) {
-      newErrors.address = t.checkout.errors.addressRequired;
-    } else {
-      delete newErrors[field];
-    }
-    setErrors(newErrors);
-  };
-
-  const handleSubmit = () => {
-    const newErrors: Partial<DeliveryDetails> = {};
-    if (!form.fullName.trim()) newErrors.fullName = t.checkout.errors.nameRequired;
-    if (!validatePhone(form.phone)) newErrors.phone = t.checkout.errors.phoneInvalid;
-    if (!form.address.trim()) newErrors.address = t.checkout.errors.addressRequired;
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
-    onNext(form);
-  };
-
-  const isValid =
-    form.fullName.trim() && validatePhone(form.phone) && form.address.trim();
+  const option = (value: Fulfilment, title: string, text: string, Icon: typeof Store) => (
+    <label
+      className={clsx(
+        'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-4',
+        fulfilment === value ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:border-ink',
+      )}
+    >
+      <input
+        type="radio"
+        name="fulfilment"
+        value={value}
+        checked={fulfilment === value}
+        onChange={() => onChange({ fulfilment: value, branchId: null })}
+        className="mt-1 size-4 accent-brand"
+      />
+      <Icon className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <span>
+        <span className="block font-semibold">{title}</span>
+        <span className="text-sm text-muted">{text}</span>
+      </span>
+    </label>
+  );
 
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-lg">
-      <h2 className="mb-6 text-lg font-bold text-simba-dark">{t.checkout.deliveryTitle}</h2>
-
-      <div className="space-y-4">
-        <div>
-          <label className="mb-1 block text-sm font-medium text-simba-dark">
-            {t.checkout.fields.fullName} *
-          </label>
-          <input
-            type="text"
-            value={form.fullName}
-            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-            onBlur={() => handleBlur('fullName')}
-            className={`w-full rounded-xl border px-4 py-3 text-simba-dark ${
-              errors.fullName ? 'border-red-500' : 'border-stone-200'
-            }`}
-            placeholder={t.checkout.placeholders.name}
-          />
-          {errors.fullName && (
-            <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-simba-dark">
-            {t.checkout.fields.phone} *
-          </label>
-          <input
-            type="tel"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            onBlur={() => handleBlur('phone')}
-            className={`w-full rounded-xl border px-4 py-3 text-simba-dark ${
-              errors.phone ? 'border-red-500' : 'border-stone-200'
-            }`}
-            placeholder={t.checkout.placeholders.phone}
-          />
-          {errors.phone && (
-            <p className="mt-1 text-sm text-red-500">{errors.phone}</p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-simba-dark">
-            {t.checkout.fields.address} *
-          </label>
-          <input
-            type="text"
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-            onBlur={() => handleBlur('address')}
-            className={`w-full rounded-xl border px-4 py-3 text-simba-dark ${
-              errors.address ? 'border-red-500' : 'border-stone-200'
-            }`}
-            placeholder={t.checkout.placeholders.address}
-          />
-          {errors.address && (
-            <p className="mt-1 text-sm text-red-500">{errors.address}</p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-simba-dark">
-            {t.checkout.fields.notes}
-          </label>
-          <textarea
-            value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            className="w-full rounded-xl border border-stone-200 px-4 py-3 text-simba-dark"
-            placeholder={t.checkout.placeholders.notes}
-            rows={3}
-          />
-        </div>
-
-        <button
-          onClick={handleSubmit}
-          disabled={!isValid}
-          className="mt-6 w-full rounded-xl bg-simba-orange py-3 text-base font-semibold text-white transition-all hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-stone-300"
-        >
-          Next
-        </button>
+    <fieldset className="flex flex-col gap-4">
+      <legend className="mb-2 font-heading text-lg font-semibold">1. How do you want your order?</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {option('PICKUP', 'Pick up at a branch', 'Free. Collect it at the time you choose.', Store)}
+        {option('DELIVERY', 'Deliver to my address', 'Price depends on the distance from the branch.', Truck)}
       </div>
-    </div>
+
+      <SelectField
+        id="branch"
+        label={fulfilment === 'PICKUP' ? 'Pickup branch' : 'Branch that delivers'}
+        value={branchId ?? ''}
+        onChange={(e) => onChange({ branchId: e.target.value ? Number(e.target.value) : null })}
+        required
+      >
+        <option value="">Choose a branch</option>
+        {choices.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name} ({b.district})
+          </option>
+        ))}
+      </SelectField>
+
+      {fulfilment === 'DELIVERY' && (
+        <div className="flex flex-col gap-2">
+          {pinned.length === 0 ? (
+            <p className="text-sm">
+              You need a saved address with a map pin for delivery.{' '}
+              <Link href="/account/addresses?next=/checkout" className="font-semibold text-brand underline">
+                Add an address
+              </Link>
+            </p>
+          ) : (
+            <>
+              <SelectField
+                id="address"
+                label="Deliver to"
+                value={addressId ?? ''}
+                onChange={(e) => onChange({ addressId: e.target.value ? Number(e.target.value) : null })}
+                required
+              >
+                <option value="">Choose an address</option>
+                {pinned.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}: {a.street}, {a.district}
+                  </option>
+                ))}
+              </SelectField>
+              <Link href="/account/addresses?next=/checkout" className="flex items-center gap-1 text-sm font-semibold text-brand underline">
+                <MapPin className="size-4" aria-hidden /> Add or edit addresses
+              </Link>
+            </>
+          )}
+          {addresses.length > pinned.length && (
+            <p className="text-sm text-muted">Addresses without a map pin are hidden here. Add a pin to use them.</p>
+          )}
+        </div>
+      )}
+    </fieldset>
   );
 }
