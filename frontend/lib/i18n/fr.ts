@@ -21,6 +21,8 @@ export const fr: Dictionary = {
     phoneHint: '10 chiffres commençant par 07',
   },
   header: {
+    tagline: 'Le supermarché en ligne du Rwanda',
+    cartButton: 'Panier',
     home: 'Simba Supermarket, accueil',
     shop: 'Boutique',
     branches: 'Succursales',
@@ -63,6 +65,8 @@ export const fr: Dictionary = {
     seeAll: 'Tout voir',
   },
   shop: {
+    filters: 'Filtres',
+    bannerCredit: 'Photo : Pexels',
     allProducts: 'Tous les produits',
     resultsFor: (q) => `Résultats pour « ${q} »`,
     categories: 'Catégories',

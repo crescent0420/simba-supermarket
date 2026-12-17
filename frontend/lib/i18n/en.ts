@@ -22,6 +22,8 @@ export const en = {
     phoneHint: '10 digits starting with 07',
   },
   header: {
+    tagline: "Rwanda's online supermarket",
+    cartButton: 'Cart',
     home: 'Simba Supermarket, home',
     shop: 'Shop',
     branches: 'Branches',
@@ -64,6 +66,8 @@ export const en = {
     seeAll: 'See all',
   },
   shop: {
+    filters: 'Filters',
+    bannerCredit: 'Photo: Pexels',
     allProducts: 'All products',
     resultsFor: (q: string) => `Results for “${q}”`,
     categories: 'Categories',

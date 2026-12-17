@@ -12,7 +12,7 @@ export default function ThemeToggle() {
   const t = useT();
   return (
     <button type="button" onClick={() => setTheme(next)} aria-label={next === 'dark' ? t.header.switchToDark : t.header.switchToLight}
-      className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft">
+      className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-black/15">
       {theme === 'dark' ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>
   );

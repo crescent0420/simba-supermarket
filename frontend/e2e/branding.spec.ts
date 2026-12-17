@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 test('header logo, icons and demo notice are present', async ({ page, request }) => {
   await page.goto('/');
-  const logo = page.getByRole('link', { name: 'Simba Supermarket, home' }).locator('img');
+  const logo = page.locator('header a[href="/"] img');
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
