@@ -43,10 +43,12 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Other scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run api:types` (regenerate
-`lib/api/schema.d.ts` after changing the OpenAPI file).
+Other scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (helpers, with Node's own
+test runner), `npm run api:types` (regenerate `lib/api/schema.d.ts` after changing the OpenAPI file).
 
 ## Browser tests
+
+GitHub Actions runs these on every pull request against a fresh database (`.github/workflows/ci.yml`).
 
 The tests drive a real browser through the whole system, so start PostgreSQL, the API and this app first.
 They create users, orders and products, so use a development database, never a real one.
@@ -63,7 +65,7 @@ Without the two admin variables the admin tests are skipped. If Playwright canno
 What is covered: guest cart, register with cart merge, address with a GPS pin (emulated), delivery checkout with
 the quote, declined then successful deposit, the admin moving the order to completed with the balance, buyers
 blocked from staff pages, saved items, a login link that tries to redirect to another site, admin product,
-category and staff account management, and axe-core accessibility checks on 15 pages.
+category and staff account management (including hidden products), and axe-core accessibility checks on 15 pages.
 
 ## Pages
 
@@ -79,5 +81,3 @@ category and staff account management, and axe-core accessibility checks on 15 p
 - English only. The old Kinyarwanda and French texts were machine-like and were removed until a native speaker
   can write them.
 - Payments are simulated (PIN `0000` is always declined). No real money moves.
-- The admin product list shows products on sale only, because `GET /products` returns active products. A hidden
-  product can still be opened by its link. A list of hidden products is planned for Step 6.

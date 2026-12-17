@@ -109,6 +109,27 @@ describe('managing products (admin)', () => {
     await ctx.http().get(`/api/v1/products/slug/${created.slug}`).set(bearer(admin.token)).expect(200);
   });
 
+  it('admins can list hidden products (visibility=hidden|all); for everyone else the parameter is ignored', async () => {
+    const name = `Hidden Tea ${Date.now()}`;
+    const created = (await ctx.http().post('/api/v1/products').set(bearer(admin.token)).send(newProduct({ name })).expect(201)).body.data;
+    await ctx.http().patch(`/api/v1/products/${created.id}`).set(bearer(admin.token)).send({ isActive: false }).expect(200);
+    const q = encodeURIComponent(name);
+
+    const hidden = (await ctx.http().get(`/api/v1/products?q=${q}&visibility=hidden`).set(bearer(admin.token)).expect(200)).body.data;
+    expect(hidden.items.map((p: { id: number; isActive: boolean }) => [p.id, p.isActive])).toEqual([[created.id, false]]);
+    const all = (await ctx.http().get(`/api/v1/products?q=${q}&visibility=all`).set(bearer(admin.token)).expect(200)).body.data;
+    expect(all.total).toBe(1);
+    const onSale = (await ctx.http().get(`/api/v1/products?q=${q}`).set(bearer(admin.token)).expect(200)).body.data;
+    expect(onSale.total).toBe(0);
+
+    // Buyers, reps and guests only ever see products on sale.
+    for (const headers of [bearer(buyer.token), bearer(rep.token), {}]) {
+      const res = (await ctx.http().get(`/api/v1/products?q=${q}&visibility=hidden`).set(headers).expect(200)).body.data;
+      expect(res.total).toBe(0);
+    }
+    await ctx.http().get('/api/v1/products?visibility=secret').expect(400);
+  });
+
   it('reps and admins set stock; buyers cannot', async () => {
     const created = (await ctx.http().post('/api/v1/products').set(bearer(admin.token)).send(newProduct()).expect(201)).body.data;
     const res = await ctx.http().patch(`/api/v1/inventory/${created.id}`).set(bearer(rep.token)).send({ stockQty: 0 }).expect(200);

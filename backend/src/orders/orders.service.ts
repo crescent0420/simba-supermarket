@@ -215,6 +215,14 @@ export class OrdersService {
     if (order.status !== 'PENDING_PAYMENT') {
       throw new ApiError('INVALID_TRANSITION', `The deposit cannot be paid while the order is ${order.status}`);
     }
+    if (this.isExpired(order.createdAt)) {
+      // The sweep may not have run yet; the rule is the same either way.
+      await this.expire(order);
+      throw new ApiError(
+        'INVALID_TRANSITION',
+        `This order expired because the deposit was not paid within ${this.config.paymentWindowMinutes} minutes. Please order again.`,
+      );
+    }
 
     if (input.pin === DECLINED_PIN) {
       // The failed attempt is recorded (without the PIN) so the buyer and staff can see it.
@@ -267,6 +275,48 @@ export class OrdersService {
       });
     });
     return this.view(order.id);
+  }
+
+  // ---------------------------------------------------------------- expiry
+  /**
+   * Unpaid orders do not hold stock, but left forever they clutter the buyer's list and the staff
+   * queue. Orders still PENDING_PAYMENT after the payment window are cancelled.
+   * Runs every minute (OrderExpiryTask) and also when someone tries to pay late.
+   * Returns how many orders were cancelled.
+   */
+  async expireUnpaid(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - this.config.paymentWindowMinutes * 60_000);
+    const stale = await this.prisma.order.findMany({
+      where: { status: 'PENDING_PAYMENT', createdAt: { lt: cutoff } },
+      select: { id: true, userId: true },
+      take: 500,
+    });
+    let cancelled = 0;
+    for (const order of stale) if (await this.expire(order)) cancelled += 1;
+    return cancelled;
+  }
+
+  private isExpired(createdAt: Date, now = new Date()) {
+    return now.getTime() - createdAt.getTime() > this.config.paymentWindowMinutes * 60_000;
+  }
+
+  /** Cancels one unpaid order. Safe if a payment or another sweep got there first (then it does nothing). */
+  private async expire(order: { id: number; userId: number }): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.order.updateMany({ where: { id: order.id, status: 'PENDING_PAYMENT' }, data: { status: 'CANCELLED' } });
+      if (moved.count !== 1) return false;
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: order.id,
+          // There is no "system" user, so the change is recorded against the buyer, with a note saying it was automatic.
+          changedById: order.userId,
+          fromStatus: 'PENDING_PAYMENT',
+          toStatus: 'CANCELLED',
+          note: `Deposit not paid within ${this.config.paymentWindowMinutes} minutes (automatic)`,
+        },
+      });
+      return true;
+    });
   }
 
   // ---------------------------------------------------------------- reading

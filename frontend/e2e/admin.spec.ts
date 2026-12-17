@@ -48,6 +48,15 @@ test.describe('admin', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.locator('#discountPrice-error')).toBeVisible();
     await expect(page.getByLabel('Discount price (optional)')).toHaveValue('9999');
+
+    // Hide it: it leaves the "On sale" list and shows up under "Hidden".
+    await page.getByLabel('Discount price (optional)').fill('');
+    await page.getByLabel(/^On sale/).uncheck();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByRole('row', { name: new RegExp(product) })).toHaveCount(0);
+    await page.getByLabel('Show').selectOption('hidden');
+    await expect(page.getByRole('row', { name: new RegExp(product) })).toContainText('Hidden');
     expect(errors).toEqual([]);
   });
 

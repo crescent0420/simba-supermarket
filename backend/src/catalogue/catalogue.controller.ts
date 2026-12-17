@@ -26,6 +26,7 @@ export class CatalogueController {
       maxPrice: optionalInt(query.maxPrice),
       inStock: optionalBool(query.inStock),
       sort: optionalString(query.sort) as ProductQuery['sort'],
+      visibility: optionalString(query.visibility) as ProductQuery['visibility'],
       page: optionalInt(query.page),
       pageSize: optionalInt(query.pageSize),
     };

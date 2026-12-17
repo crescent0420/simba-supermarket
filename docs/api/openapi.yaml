@@ -212,7 +212,7 @@ paths:
     get:
       tags: [Catalogue]
       operationId: listProducts
-      summary: Browse, search, filter and sort active products
+      summary: Browse, search, filter and sort active products (admins can also list hidden ones)
       x-permission: catalogue.read
       security: []
       parameters:
@@ -224,6 +224,10 @@ paths:
         - name: sort
           in: query
           schema: { type: string, enum: [relevance, price_asc, price_desc, name_asc, newest], default: relevance }
+        - name: visibility
+          in: query
+          description: 'Admins only: `hidden` lists switched-off products, `all` lists both. Ignored for everyone else (they only see products on sale).'
+          schema: { type: string, enum: [active, hidden, all], default: active }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PageSize' }
       responses:
@@ -655,6 +659,8 @@ paths:
         Simulated provider: phone must be `07XXXXXXXX`, PIN 4 digits, PIN `0000` is declined.
         On success: payment `SUCCESS`, stock decreased, order moves to `PENDING`.
         On decline: payment `FAILED`, order stays `PENDING_PAYMENT`, the buyer can try again.
+        The deposit must be paid within 30 minutes of checkout (setting `PAYMENT_WINDOW_MINUTES`); after that the
+        order is cancelled (a sweep runs every minute) and a late payment gets 409 `INVALID_TRANSITION`.
         The PIN is never stored or logged.
       x-permission: order.create
       x-scope: own

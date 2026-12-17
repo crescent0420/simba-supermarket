@@ -16,5 +16,8 @@ const run = (command: string) => execSync(command, { stdio: 'inherit', env });
 run('npx prisma migrate deploy');
 run('npx tsx prisma/seed.ts');
 // `npm run test:db` runs every test; `npm run test:e2e` only the API (end-to-end) tests.
-const only = process.argv[2] === 'e2e' ? ' test/e2e' : '';
-run(`npx jest${only}`);
+// Anything else is passed on to Jest, e.g. `npm run test:db -- --coverage`.
+const args = process.argv.slice(2);
+const only = args[0] === 'e2e' ? ' test/e2e' : '';
+const extra = args.filter((a) => a !== 'e2e').map((a) => ` ${a}`).join('');
+run(`npx jest${only}${extra}`);

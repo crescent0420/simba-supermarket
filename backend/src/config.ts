@@ -35,6 +35,8 @@ export interface AppConfig {
   refreshTokenDays: number;
   delivery: DeliveryPricing;
   depositPercent: number;
+  /** Minutes a buyer has to pay the deposit before the order is cancelled. */
+  paymentWindowMinutes: number;
   validateResponses: boolean;
 }
 
@@ -45,6 +47,8 @@ export function loadConfig(): AppConfig {
   }
   const depositPercent = intFromEnv('DEPOSIT_PERCENT', 30);
   if (depositPercent < 1 || depositPercent > 100) throw new Error('DEPOSIT_PERCENT must be between 1 and 100');
+  const paymentWindowMinutes = intFromEnv('PAYMENT_WINDOW_MINUTES', 30);
+  if (paymentWindowMinutes < 1) throw new Error('PAYMENT_WINDOW_MINUTES must be at least 1');
   return {
     port: intFromEnv('PORT', 3001),
     corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
@@ -62,6 +66,7 @@ export function loadConfig(): AppConfig {
       freeDeliveryThreshold: intFromEnv('FREE_DELIVERY_THRESHOLD_RWF', 30000),
     },
     depositPercent,
+    paymentWindowMinutes,
     // In tests every response is also checked against openapi.yaml.
     validateResponses: process.env.VALIDATE_RESPONSES === 'true',
   };
