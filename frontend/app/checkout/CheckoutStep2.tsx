@@ -2,6 +2,7 @@
 
 import { Field, SelectField } from '@/components/ui';
 import type { ApiError } from '@/lib/api/client';
+import { useT } from '@/lib/i18n/client';
 
 export interface Contact {
   contactName: string;
@@ -22,13 +23,14 @@ export default function CheckoutStep2({
   error: ApiError | null;
   onChange: (next: Partial<Contact>) => void;
 }) {
+  const t = useT();
   return (
     <fieldset className="flex flex-col gap-4">
-      <legend className="mb-2 font-heading text-lg font-semibold">2. Contact and time</legend>
+      <legend className="mb-2 font-heading text-lg font-semibold">{t.checkout.step2}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           id="contactName"
-          label="Name"
+          label={t.checkout.name}
           autoComplete="name"
           required
           minLength={2}
@@ -39,20 +41,20 @@ export default function CheckoutStep2({
         />
         <Field
           id="contactPhone"
-          label="Phone"
+          label={t.checkout.phone}
           type="tel"
           inputMode="numeric"
           autoComplete="tel"
           required
           pattern="07[0-9]{8}"
-          hint="10 digits starting with 07"
+          hint={t.common.phoneHint}
           value={value.contactPhone}
           onChange={(e) => onChange({ contactPhone: e.target.value.trim() })}
           error={error?.fieldError('contactPhone')}
         />
       </div>
-      <SelectField id="slot" label="Time slot" required value={value.slot} onChange={(e) => onChange({ slot: e.target.value })}>
-        <option value="">Choose a time</option>
+      <SelectField id="slot" label={t.checkout.slot} required value={value.slot} onChange={(e) => onChange({ slot: e.target.value })}>
+        <option value="">{t.checkout.chooseTime}</option>
         {slots.map((s) => (
           <option key={s} value={s}>
             {s}
@@ -61,7 +63,7 @@ export default function CheckoutStep2({
       </SelectField>
       <div className="flex flex-col gap-1">
         <label htmlFor="notes" className="text-sm font-semibold">
-          Notes for the branch (optional)
+          {t.checkout.notes}
         </label>
         <textarea
           id="notes"

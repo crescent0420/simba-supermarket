@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api/client';
 import type { Order } from '@/lib/api/types';
 import { rwf } from '@/lib/format';
 import { onFormSubmit } from '@/lib/forms';
+import { useT } from '@/lib/i18n/client';
 
 /**
  * Pay the deposit with simulated mobile money. No real money moves: the API pretends to be
@@ -21,25 +22,27 @@ function Pay() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     api<Order>('GET', `/orders/${encodeURIComponent(orderNumber)}`)
       .then(setOrder)
-      .catch((e) => setLoadError(e instanceof ApiError ? e.message : 'Could not load the order.'));
+      .catch((e) => setLoadError(e instanceof ApiError ? e.message : t.pay.loadError));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only for another order
   }, [orderNumber]);
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (!order) return <Spinner />;
+  if (!order) return <Spinner label={t.common.loading} />;
 
   const detailHref = `/account/orders/${encodeURIComponent(order.orderNumber)}`;
   if (order.status !== 'PENDING_PAYMENT') {
     return (
       <>
-        <PageTitle title="Deposit" />
+        <PageTitle title={t.pay.deposit} />
         <Notice tone={order.status === 'CANCELLED' ? 'warn' : 'success'}>
-          {order.status === 'CANCELLED' ? 'This order was cancelled.' : 'The deposit for this order is already paid.'}
+          {order.status === 'CANCELLED' ? t.pay.cancelled : t.pay.alreadyPaid}
         </Notice>
-        <ButtonLink href={detailHref} className="mt-4">See the order</ButtonLink>
+        <ButtonLink href={detailHref} className="mt-4">{t.pay.seeOrder}</ButtonLink>
       </>
     );
   }
@@ -55,56 +58,56 @@ function Pay() {
       });
       router.push(`${detailHref}?paid=1`);
     } catch (e) {
-      setError(e instanceof ApiError ? e : new ApiError(0, 'INTERNAL_ERROR', 'Payment failed. Please try again.'));
+      setError(e instanceof ApiError ? e : new ApiError(0, 'INTERNAL_ERROR', t.pay.payError));
       setBusy(false);
     }
   };
 
   return (
     <>
-      <PageTitle title={`Pay the deposit for ${order.orderNumber}`} />
+      <PageTitle title={t.pay.title(order.orderNumber)} />
       <div className="grid gap-6 md:grid-cols-[1fr_18rem]">
         <Card>
           <form onSubmit={onFormSubmit(submit)} className="flex flex-col gap-4">
-            <SelectField id="provider" name="provider" label="Mobile money" defaultValue="MTN_MOMO">
+            <SelectField id="provider" name="provider" label={t.pay.provider} defaultValue="MTN_MOMO">
               <option value="MTN_MOMO">MTN MoMo</option>
               <option value="AIRTEL_MONEY">Airtel Money</option>
             </SelectField>
             <Field
               id="payerPhone"
               name="payerPhone"
-              label="Phone number that pays"
+              label={t.pay.payerPhone}
               type="tel"
               inputMode="numeric"
               autoComplete="tel"
               required
               pattern="07[0-9]{8}"
               defaultValue={order.contactPhone}
-              hint="10 digits starting with 07"
+              hint={t.common.phoneHint}
               error={error?.fieldError('payerPhone')}
             />
             <Field
               id="pin"
               name="pin"
-              label="Mobile money PIN (demo)"
+              label={t.pay.pin}
               type="password"
               inputMode="numeric"
               autoComplete="off"
               required
               pattern="[0-9]{4}"
               maxLength={4}
-              hint="Demo only: any 4 digits work, 0000 is declined."
+              hint={t.pay.pinHint}
               error={error?.fieldError('pin')}
             />
             {error && !error.fieldError('pin') && !error.fieldError('payerPhone') && <Notice tone="error">{error.message}</Notice>}
-            <Button type="submit" busy={busy}>Pay {rwf(order.depositAmount)}</Button>
+            <Button type="submit" busy={busy}>{t.pay.pay(rwf(order.depositAmount))}</Button>
           </form>
         </Card>
         <Card className="h-fit text-sm">
-          <p className="flex justify-between"><span className="text-muted">Total</span> {rwf(order.total)}</p>
-          <p className="flex justify-between font-semibold"><span>Deposit now</span> {rwf(order.depositAmount)}</p>
-          <p className="flex justify-between"><span className="text-muted">Later</span> {rwf(order.total - order.depositAmount)}</p>
-          <p className="mt-3 text-muted">Your items are kept for you once the deposit is paid.</p>
+          <p className="flex justify-between"><span className="text-muted">{t.pay.total}</span> {rwf(order.total)}</p>
+          <p className="flex justify-between font-semibold"><span>{t.pay.depositNow}</span> {rwf(order.depositAmount)}</p>
+          <p className="flex justify-between"><span className="text-muted">{t.pay.later}</span> {rwf(order.total - order.depositAmount)}</p>
+          <p className="mt-3 text-muted">{t.pay.keptNote}</p>
         </Card>
       </div>
     </>
