@@ -43,12 +43,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       </div>
 
       <nav aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Link href="/shop" className={clsx('shrink-0 rounded-full border px-4 py-2 text-sm font-semibold', !activeCategory ? 'border-brand bg-brand text-white' : 'border-line bg-surface hover:border-ink')}>
+        <Link href="/shop" className={clsx('shrink-0 rounded-full border px-4 py-2 text-sm font-semibold', !activeCategory ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface hover:border-ink')}>
           All
         </Link>
         {categories.map((c) => (
           <Link key={c.id} href={`/shop?category=${c.slug}`} aria-current={activeCategory?.id === c.id ? 'page' : undefined}
-            className={clsx('shrink-0 rounded-full border px-4 py-2 text-sm font-semibold', activeCategory?.id === c.id ? 'border-brand bg-brand text-white' : 'border-line bg-surface hover:border-ink')}>
+            className={clsx('shrink-0 rounded-full border px-4 py-2 text-sm font-semibold', activeCategory?.id === c.id ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface hover:border-ink')}>
             {c.name}
           </Link>
         ))}

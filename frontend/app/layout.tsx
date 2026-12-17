@@ -3,6 +3,7 @@ import { Nunito_Sans, Rubik } from 'next/font/google';
 import { Providers } from '@/components/Providers';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { themeScript } from '@/lib/theme';
 import './globals.css';
 
 // Two fonts only (UI UX Pro Max, e-commerce pairing): Rubik for headings, Nunito Sans for text.
@@ -18,12 +19,20 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#c2410c',
+  // Colour of the phone's browser bar, matching the theme.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#c2410c' },
+    { media: '(prefers-color-scheme: dark)', color: '#1c1917' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${rubik.variable} ${nunito.variable}`}>
+    // suppressHydrationWarning: the theme script changes data-theme before React starts.
+    <html lang="en" className={`${rubik.variable} ${nunito.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">
           Skip to content

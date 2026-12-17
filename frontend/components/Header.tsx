@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { LogOut, Menu, Search, ShoppingBasket, User, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cartContext';
+import ThemeToggle from './ThemeToggle';
 
 /** Links depend on the role, mirroring the permission matrix. */
 function navFor(role: string | undefined) {
@@ -54,11 +55,12 @@ export default function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <ThemeToggle />
           {canShop && (
             <Link href="/cart" className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={`Cart, ${itemCount} items`}>
               <ShoppingBasket className="size-5" aria-hidden />
               {itemCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-bold leading-5 text-white">{itemCount}</span>
+                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-bold leading-5 text-on-brand">{itemCount}</span>
               )}
             </Link>
           )}
@@ -73,7 +75,7 @@ export default function Header() {
               </button>
             </div>
           ) : (
-            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-strong md:inline-flex">
+            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand hover:bg-brand-strong md:inline-flex">
               Log in
             </Link>
           ))}
