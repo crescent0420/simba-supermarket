@@ -1,3 +1,60 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/*
+  Design tokens (from the UI UX Pro Max design system for an e-commerce grocery store,
+  with Simba's own orange kept as the brand colour).
+  Components use these names (bg-brand, text-muted ...), never raw hex values.
+  Every text/background pair below meets WCAG AA contrast (4.5:1).
+*/
+@theme {
+  --font-heading: var(--font-rubik), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #c2410c;        /* white text on it: 5.2:1 */
+  --color-brand-strong: #9a3412; /* hover / pressed */
+  --color-brand-soft: #fff1e8;
+  --color-fresh: #047857;        /* in stock, success: white text 5.5:1 */
+  --color-fresh-soft: #ecfdf5;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-warn-soft: #fffbeb;
+  --color-ink: #1c1917;
+  --color-muted: #57534e;        /* on white: 7.4:1 */
+  --color-line: #e7e5e4;
+  --color-surface: #ffffff;
+  --color-canvas: #fafaf9;
+
+  --radius-card: 0.75rem;
+  --shadow-lift: 0 6px 20px -8px rgb(28 25 23 / 0.18);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  h1, h2, h3 {
+    @apply font-heading text-ink;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  button, [role="button"], a {
+    cursor: pointer;
+  }
+}
+
+/* Respect people who turn animations off in their system settings. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

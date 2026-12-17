@@ -11,8 +11,9 @@ name and catalogue are used as realistic sample data.
 
 | Folder | What it is | Status |
 | --- | --- | --- |
-| `frontend/` | Next.js 14 + TypeScript + Tailwind app (history imported from `crescent0420/simba-v2.0`) | Existing UI, still uses a JSON file and fake API routes |
-| `backend/` | Node.js API: NestJS + Prisma + PostgreSQL | Being built step by step |
+| `frontend/` | Next.js 16 + React 19 + TypeScript + Tailwind 4 website (history imported from `crescent0420/simba-v2.0`) | Step 5 done: uses the real API, browser-tested |
+| `backend/` | Node.js API: NestJS + Prisma + PostgreSQL | Steps 2 to 4 done, tested |
+| `docs/` | ERD, OpenAPI contract, step plans | Kept up to date with each step |
 
 The project follows seven steps, each tested before the next one starts:
 1. Requirements, 2. Database design, 3. API design, 4. Backend, 5. Frontend, 6. Testing, 7. Deployment.

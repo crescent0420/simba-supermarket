@@ -1,55 +1,40 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, Instrument_Serif, Syne, DM_Sans } from 'next/font/google';
+import { Nunito_Sans, Rubik } from 'next/font/google';
 import { Providers } from '@/components/Providers';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 import './globals.css';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-plus-jakarta',
-});
-
-const instrumentSerif = Instrument_Serif({
-  weight: '400',
-  subsets: ['latin'],
-  variable: '--font-instrument',
-});
-
-const syne = Syne({
-  subsets: ['latin'],
-  variable: '--font-syne',
-  weight: ['400', '700', '800'],
-});
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-dm-sans',
-});
+// Two fonts only (UI UX Pro Max, e-commerce pairing): Rubik for headings, Nunito Sans for text.
+const rubik = Rubik({ subsets: ['latin'], variable: '--font-rubik', weight: ['500', '600', '700'] });
+const nunito = Nunito_Sans({ subsets: ['latin'], variable: '--font-nunito' });
 
 export const metadata: Metadata = {
-  title: 'Simba 2.0 — Rwanda\'s Online Supermarket',
-  description: 'Shop 789 products from Simba Supermarket Kigali. Fast delivery across Rwanda.',
-  icons: {
-    icon: '/icon.svg',
-  },
+  title: { default: 'Simba Supermarket — groceries in Kigali', template: '%s · Simba Supermarket' },
+  description: 'Order groceries from Simba Supermarket. Pick up at a Kigali branch or get it delivered. Pay a 30% deposit with mobile money.',
+  icons: { icon: '/icon.svg' },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#c2410c',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>" />
-      </head>
-      <body className={`${plusJakartaSans.variable} ${instrumentSerif.variable} ${syne.variable} ${dmSans.variable} antialiased`}>
-        <Providers>{children}</Providers>
+    <html lang="en" className={`${rubik.variable} ${nunito.variable}`}>
+      <body className="flex min-h-dvh flex-col">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">
+          Skip to content
+        </a>
+        <Providers>
+          <Header />
+          <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+            {children}
+          </main>
+          <Footer />
+        </Providers>
       </body>
     </html>
   );
