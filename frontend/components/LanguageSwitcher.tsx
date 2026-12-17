@@ -26,7 +26,9 @@ export default function LanguageSwitcher() {
       >
         {LOCALES.map((l) => (
           // Short code in the header keeps it small on phones; the full name is in the tooltip.
-          <option key={l} value={l} lang={l} title={LOCALE_NAMES[l]}>
+          // The options get the theme colours: the select itself is transparent, and on Windows the
+          // open list copied that, showing light text on a white list in dark mode.
+          <option key={l} value={l} lang={l} title={LOCALE_NAMES[l]} className="bg-surface text-ink">
             {l.toUpperCase()}
           </option>
         ))}
