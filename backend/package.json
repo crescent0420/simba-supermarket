@@ -2,7 +2,7 @@
   "name": "simba-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Simba Supermarket API (NestJS + Prisma + PostgreSQL). Step 2: database only.",
+  "description": "Simba Supermarket API (NestJS + Prisma + PostgreSQL).",
   "engines": {
     "node": ">=22"
   },
@@ -12,6 +12,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:if-empty": "tsx prisma/seed.ts --if-empty",
+    "start:prod": "prisma migrate deploy && npm run db:seed:if-empty && node dist/main.js",
     "test:db": "tsx scripts/test-db.ts",
     "postinstall": "prisma generate",
     "typecheck": "tsc",

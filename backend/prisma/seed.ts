@@ -32,9 +32,15 @@ async function readJson<T>(relativePath: string): Promise<T> {
 }
 
 // The seed uses upsert everywhere, so running it twice gives the same result.
+// With --if-empty (used when the live server starts) it only fills an EMPTY database, so it never
+// overwrites prices or stock that an admin has changed on the live site.
 async function main() {
   const prisma = createPrismaClient();
   try {
+    if (process.argv.includes('--if-empty') && (await prisma.product.count()) > 0) {
+      console.log('Seed skipped: the database already has products.');
+      return;
+    }
     const { products } = await readJson<{ products: SourceProduct[] }>('./data/products.json');
     const branches = await readJson<SourceBranch[]>('./data/branches.json');
 

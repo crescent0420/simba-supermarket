@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ApiError } from '../common/api-error.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
 import { userInclude, userView } from '../common/views.js';
+import { LoginAttempts } from './login-attempts.js';
 import { TokenService } from './token.service.js';
 
 export interface RegisterInput {
@@ -21,6 +22,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
+    private readonly attempts: LoginAttempts,
   ) {}
 
   /** Creates a BUYER account (staff are created by an admin) and logs it in. */
@@ -45,9 +47,15 @@ export class AuthService {
   }
 
   async login(phone: string, password: string) {
+    // Refuse before checking the password, so a locked number cannot keep guessing.
+    this.attempts.check(phone);
+    // Count the attempt as a failure BEFORE the slow password check. Otherwise 100 requests
+    // sent at the same moment would all pass check() before any failure was counted.
+    this.attempts.recordFailure(phone);
     const user = await this.prisma.user.findUnique({ where: { phone }, include: userInclude });
     const ok = await verifyPassword(password, user?.passwordHash ?? (await DUMMY_HASH));
     if (!user || !ok) throw new ApiError('UNAUTHENTICATED', 'Phone number or password is wrong');
+    this.attempts.recordSuccess(phone); // right password: forget the count
     return { ...(await this.tokens.issue(user)), user: userView(user) };
   }
 

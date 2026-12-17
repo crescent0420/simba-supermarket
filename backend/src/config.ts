@@ -37,6 +37,9 @@ export interface AppConfig {
   depositPercent: number;
   /** Minutes a buyer has to pay the deposit before the order is cancelled. */
   paymentWindowMinutes: number;
+  /** Wrong passwords allowed per phone number before it is locked for `loginLockMinutes`. */
+  loginMaxFailures: number;
+  loginLockMinutes: number;
   validateResponses: boolean;
 }
 
@@ -67,6 +70,8 @@ export function loadConfig(): AppConfig {
     },
     depositPercent,
     paymentWindowMinutes,
+    loginMaxFailures: Math.max(1, intFromEnv('LOGIN_MAX_FAILURES', 5)),
+    loginLockMinutes: Math.max(1, intFromEnv('LOGIN_LOCK_MINUTES', 15)),
     // In tests every response is also checked against openapi.yaml.
     validateResponses: process.env.VALIDATE_RESPONSES === 'true',
   };
