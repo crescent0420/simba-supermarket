@@ -19,6 +19,9 @@ CORS problem and the API address is never in the browser code.
 
 - **Render sleeps after 15 minutes without visitors.** The first visit after that waits
   about a minute while the API wakes up. Fine for a portfolio, not for a real shop.
+- **Kept awake by a schedule:** `.github/workflows/keep-awake.yml` calls `/health` every
+  10 minutes so visitors do not wait. GitHub pauses scheduled workflows after 60 days with
+  no commits; re-enable it in the Actions tab if that happens.
 - **Neon sleeps after 5 minutes without queries** and wakes in under a second.
   The health check (`/health`) does not touch the database, so it does not keep Neon awake.
 - **The order-expiry timer only runs while the API is awake.** That is safe: when a buyer
