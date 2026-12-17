@@ -8,13 +8,16 @@ import { LogOut, Menu, Search, ShoppingBasket, User, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cartContext';
 import ThemeToggle from './ThemeToggle';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useT } from '@/lib/i18n/client';
+import type { Dictionary } from '@/lib/i18n';
 
 /** Links depend on the role, mirroring the permission matrix. */
-function navFor(role: string | undefined) {
-  const links = [{ href: '/shop', label: 'Shop' }, { href: '/branches', label: 'Branches' }];
-  if (!role || role === 'BUYER') links.push({ href: '/account/orders', label: 'My orders' });
-  if (role === 'BRANCH_REP' || role === 'ADMIN') links.push({ href: '/staff', label: 'Staff' });
-  if (role === 'ADMIN') links.push({ href: '/admin/products', label: 'Admin' });
+function navFor(role: string | undefined, t: Dictionary) {
+  const links = [{ href: '/shop', label: t.header.shop }, { href: '/branches', label: t.header.branches }];
+  if (!role || role === 'BUYER') links.push({ href: '/account/orders', label: t.header.myOrders });
+  if (role === 'BRANCH_REP' || role === 'ADMIN') links.push({ href: '/staff', label: t.header.staff });
+  if (role === 'ADMIN') links.push({ href: '/admin/products', label: t.header.admin });
   return links;
 }
 
@@ -24,7 +27,8 @@ export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const links = navFor(user?.role);
+  const t = useT();
+  const links = navFor(user?.role, t);
 
   const search = (form: FormData) => {
     const q = String(form.get('q') ?? '').trim();
@@ -35,14 +39,14 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-heading text-xl font-bold text-brand" aria-label="Simba Supermarket, home">
+        <Link href="/" className="font-heading text-xl font-bold text-brand" aria-label={t.header.home}>
           Simba
         </Link>
 
         <form action={search} role="search" className="relative hidden flex-1 md:block">
-          <label htmlFor="header-search" className="sr-only">Search products</label>
+          <label htmlFor="header-search" className="sr-only">{t.header.searchLabel}</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input id="header-search" name="q" type="search" placeholder="Search 789 products" className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3" />
+          <input id="header-search" name="q" type="search" placeholder={t.header.searchPlaceholder} className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3" />
         </form>
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -55,9 +59,10 @@ export default function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <LanguageSwitcher />
           <ThemeToggle />
           {canShop && (
-            <Link href="/cart" className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={`Cart, ${itemCount} items`}>
+            <Link href="/cart" className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={t.header.cart(itemCount)}>
               <ShoppingBasket className="size-5" aria-hidden />
               {itemCount > 0 && (
                 <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-bold leading-5 text-on-brand">{itemCount}</span>
@@ -70,17 +75,17 @@ export default function Header() {
                 <User className="size-4" aria-hidden />
                 {user.fullName.split(' ')[0]}
               </Link>
-              <button type="button" onClick={() => logout().then(() => router.push('/'))} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label="Log out">
+              <button type="button" onClick={() => logout().then(() => router.push('/'))} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={t.header.logOut}>
                 <LogOut className="size-4" aria-hidden />
               </button>
             </div>
           ) : (
             <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand hover:bg-brand-strong md:inline-flex">
-              Log in
+              {t.header.logIn}
             </Link>
           ))}
           <button type="button" className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft md:hidden"
-            aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
+            aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.header.closeMenu : t.header.openMenu} onClick={() => setOpen(!open)}>
             {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </button>
         </div>
@@ -89,8 +94,8 @@ export default function Header() {
       {open && (
         <div id="mobile-menu" className="border-t border-line px-4 pb-4 md:hidden">
           <form action={search} role="search" className="py-3">
-            <label htmlFor="mobile-search" className="sr-only">Search products</label>
-            <input id="mobile-search" name="q" type="search" placeholder="Search products" className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3" />
+            <label htmlFor="mobile-search" className="sr-only">{t.header.searchLabel}</label>
+            <input id="mobile-search" name="q" type="search" placeholder={t.header.searchLabel} className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3" />
           </form>
           <nav aria-label="Mobile" className="flex flex-col">
             {links.map((l) => (
@@ -98,11 +103,11 @@ export default function Header() {
             ))}
             {user ? (
               <>
-                <Link href="/account" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold hover:bg-brand-soft">My account</Link>
-                <button type="button" onClick={() => logout().then(() => { setOpen(false); router.push('/'); })} className="rounded-lg px-2 py-3 text-left font-semibold hover:bg-brand-soft">Log out</button>
+                <Link href="/account" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold hover:bg-brand-soft">{t.header.myAccount}</Link>
+                <button type="button" onClick={() => logout().then(() => { setOpen(false); router.push('/'); })} className="rounded-lg px-2 py-3 text-left font-semibold hover:bg-brand-soft">{t.header.logOut}</button>
               </>
             ) : (
-              <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold text-brand hover:bg-brand-soft">Log in or create an account</Link>
+              <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 font-semibold text-brand hover:bg-brand-soft">{t.header.logInOrRegister}</Link>
             )}
           </nav>
         </div>

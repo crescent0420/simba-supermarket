@@ -9,6 +9,7 @@ import type { Address, Branch, CheckoutQuote, CheckoutRequest, Order } from '@/l
 import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cartContext';
 import { upcomingSlots } from '@/lib/slots';
+import { useT } from '@/lib/i18n/client';
 import CheckoutStep1, { type Fulfilment } from './CheckoutStep1';
 import CheckoutStep2, { type Contact } from './CheckoutStep2';
 import CheckoutStep3 from './CheckoutStep3';
@@ -17,6 +18,7 @@ function Checkout() {
   const router = useRouter();
   const { user } = useAuth();
   const cart = useCart();
+  const t = useT();
 
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [addresses, setAddresses] = useState<Address[] | null>(null);
@@ -39,7 +41,8 @@ function Checkout() {
         const preferred = a.find((x) => x.isDefault && x.latitude !== undefined);
         if (preferred) setAddressId(preferred.id);
       })
-      .catch((e) => setLoadError(e instanceof ApiError ? e.message : 'Could not load checkout. Please refresh the page.'));
+      .catch((e) => setLoadError(e instanceof ApiError ? e.message : t.checkout.loadError));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once; only the fallback text depends on the language
   }, []);
 
   // Ask the server for the price every time the choice changes. The cart is part of the
@@ -53,7 +56,8 @@ function Checkout() {
     const [body] = JSON.parse(quoteKey);
     api<CheckoutQuote>('POST', '/checkout/quote', body)
       .then((quote) => setPriced({ key: quoteKey, quote, error: null }))
-      .catch((e) => setPriced({ key: quoteKey, quote: null, error: e instanceof ApiError ? e.message : 'Could not work out the price.' }));
+      .catch((e) => setPriced({ key: quoteKey, quote: null, error: e instanceof ApiError ? e.message : t.checkout.quoteError }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-price only when the request changes
   }, [quoteKey]);
   const current = priced && priced.key === quoteKey ? priced : null;
   const quote = current?.quote ?? null;
@@ -61,13 +65,13 @@ function Checkout() {
   const quoting = quoteKey !== null && current === null;
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (!branches || !addresses || !cart.loaded) return <Spinner />;
+  if (!branches || !addresses || !cart.loaded) return <Spinner label={t.common.loading} />;
   if (cart.itemCount === 0) {
     return (
       <>
-        <PageTitle title="Checkout" />
-        <Notice>Your cart is empty.</Notice>
-        <ButtonLink href="/shop" className="mt-4">Browse products</ButtonLink>
+        <PageTitle title={t.checkout.title} />
+        <Notice>{t.common.cartEmpty}</Notice>
+        <ButtonLink href="/shop" className="mt-4">{t.common.browseProducts}</ButtonLink>
       </>
     );
   }
@@ -90,14 +94,14 @@ function Checkout() {
       await cart.reload(); // the server emptied the cart
       router.push(`/orders/${order.orderNumber}/pay`);
     } catch (e) {
-      setPlaceError(e instanceof ApiError ? e : new ApiError(0, 'INTERNAL_ERROR', 'Could not place the order. Please try again.'));
+      setPlaceError(e instanceof ApiError ? e : new ApiError(0, 'INTERNAL_ERROR', t.checkout.placeError));
       setPlacing(false);
     }
   };
 
   return (
     <>
-      <PageTitle title="Checkout" />
+      <PageTitle title={t.checkout.title} />
       <form
         className="grid gap-6 lg:grid-cols-[1fr_22rem]"
         onSubmit={(e) => {
@@ -128,9 +132,9 @@ function Checkout() {
           <CheckoutStep3 quote={quote} loading={quoting} error={quoteError} isDelivery={fulfilment === 'DELIVERY'} />
           {placeError && <Notice tone="error">{placeError.message}</Notice>}
           <Button type="submit" busy={placing} disabled={!quote || !contact.slot}>
-            Place order and pay deposit
+            {t.checkout.placeOrder}
           </Button>
-          <p className="text-sm text-muted">You pay the deposit by mobile money on the next screen. The rest is paid when you get your order.</p>
+          <p className="text-sm text-muted">{t.checkout.payNote}</p>
         </Card>
       </form>
     </>

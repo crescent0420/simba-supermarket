@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, Minus, Plus, ShoppingBasket } from 'lucide-react';
 import { useCart } from '@/lib/cartContext';
+import { useT } from '@/lib/i18n/client';
 import type { Product } from '@/lib/api/types';
 import { Button } from './ui';
 
@@ -10,22 +11,23 @@ import { Button } from './ui';
 export default function AddToCart({ product, size = 'card' }: { product: Product; size?: 'card' | 'page' }) {
   const { add, setQuantity, remove, quantityOf, canShop, busy } = useCart();
   const [justAdded, setJustAdded] = useState(false);
+  const t = useT();
   const inCart = quantityOf(product.id);
 
   if (!canShop) return null;
   if (!product.inStock) {
-    return <p className="text-sm font-semibold text-muted">Out of stock</p>;
+    return <p className="text-sm font-semibold text-muted">{t.product.outOfStock}</p>;
   }
   if (inCart > 0) {
     return (
-      <div className="flex items-center gap-1" role="group" aria-label={`${product.name} quantity`}>
+      <div className="flex items-center gap-1" role="group" aria-label={t.product.quantityOf(product.name)}>
         <button type="button" disabled={busy} onClick={() => (inCart === 1 ? remove(product.id) : setQuantity(product.id, inCart - 1))}
-          className="inline-flex size-11 items-center justify-center rounded-lg border border-line hover:border-ink disabled:opacity-50" aria-label="One less">
+          className="inline-flex size-11 items-center justify-center rounded-lg border border-line hover:border-ink disabled:opacity-50" aria-label={t.product.oneLess}>
           <Minus className="size-4" aria-hidden />
         </button>
         <span className="min-w-8 text-center font-semibold" aria-live="polite">{inCart}</span>
         <button type="button" disabled={busy || inCart >= 99} onClick={() => setQuantity(product.id, inCart + 1)}
-          className="inline-flex size-11 items-center justify-center rounded-lg border border-line hover:border-ink disabled:opacity-50" aria-label="One more">
+          className="inline-flex size-11 items-center justify-center rounded-lg border border-line hover:border-ink disabled:opacity-50" aria-label={t.product.oneMore}>
           <Plus className="size-4" aria-hidden />
         </button>
       </div>
@@ -42,10 +44,10 @@ export default function AddToCart({ product, size = 'card' }: { product: Product
           setTimeout(() => setJustAdded(false), 1200);
         }
       }}
-      aria-label={`Add ${product.name} to cart`}
+      aria-label={t.product.addToCart(product.name)}
     >
       {justAdded ? <Check className="size-4" aria-hidden /> : <ShoppingBasket className="size-4" aria-hidden />}
-      Add
+      {t.product.add}
     </Button>
   );
 }
