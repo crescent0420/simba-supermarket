@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { logIn, uniquePhone, watchConsole } from './helpers';
+import { logIn, throwawayPassword, uniquePhone, watchConsole } from './helpers';
 
 // One story, in order: a guest shops, registers, gets the guest cart merged, saves an address
 // with a map pin, checks out for delivery, fails then succeeds paying the deposit; then an admin
 // moves the order through every status to COMPLETED.
 test.describe.serial('buyer to completed order', () => {
   const phone = uniquePhone();
-  const password = 'e2e-test-pass-1';
+  const password = throwawayPassword();
   let orderNumber = '';
 
   test('guest searches and fills a cart', async ({ page }) => {

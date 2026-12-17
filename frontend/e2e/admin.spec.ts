@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { logIn, uniquePhone, watchConsole } from './helpers';
+import { logIn, throwawayPassword, uniquePhone, watchConsole } from './helpers';
 
 // Admin screens against the real API. Needs the seeded admin's login in the environment.
 const adminPhone = process.env.E2E_ADMIN_PHONE;
@@ -58,7 +58,7 @@ test.describe('admin', () => {
     await page.getByRole('button', { name: 'Add a staff account' }).click();
     await page.getByLabel('Full name').fill('E2E Rep');
     await page.getByLabel('Phone (used to log in)').fill(phone);
-    await page.getByLabel('First password').fill('e2e-rep-pass-1');
+    await page.getByLabel('First password').fill(throwawayPassword());
     await page.locator('#branchId').selectOption({ index: 1 }); // the form's branch box (user rows have their own)
     await page.getByRole('button', { name: 'Create account' }).click();
 

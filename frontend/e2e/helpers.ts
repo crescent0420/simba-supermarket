@@ -1,8 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 
 /** A fresh Rwandan-style phone number for each run, so tests never collide with old data. */
 export function uniquePhone(): string {
   return `079${String(Date.now()).slice(-7)}`;
+}
+
+/** A throwaway password for a test account, made fresh on every run (never written in the code). */
+export function throwawayPassword(): string {
+  return randomBytes(12).toString('base64url');
 }
 
 /**
