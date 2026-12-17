@@ -9,7 +9,7 @@ export default function ProductCard({ product, priority }: { product: Product; p
   return (
     <article className="group flex flex-col overflow-hidden rounded-card border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-lift">
       <Link href={`/products/${product.slug}`} className="flex flex-1 flex-col">
-        <div className="relative aspect-square overflow-hidden bg-canvas">
+        <div className="relative aspect-square overflow-hidden bg-photo">
           {product.imageUrl ? (
             <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt="" fill sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 45vw"
               className="object-contain p-3 transition duration-300 group-hover:scale-[1.03]" priority={priority} />

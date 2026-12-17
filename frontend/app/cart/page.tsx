@@ -35,7 +35,7 @@ export default function CartPage() {
           <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
             {lines.map(({ product, quantity, lineTotal }) => (
               <li key={product.id} className="flex gap-3 p-4">
-                <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-canvas">
+                <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-photo">
                   {product.imageUrl && <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt="" fill sizes="80px" className="object-contain p-1" />}
                 </div>
                 <div className="flex flex-1 flex-col gap-2">

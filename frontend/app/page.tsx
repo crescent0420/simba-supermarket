@@ -36,7 +36,7 @@ export default async function Home() {
         </div>
         <div className="grid grid-cols-2 gap-3" aria-hidden>
           {heroPhotos.map((p, i) => (
-            <div key={p.id} className="relative aspect-square overflow-hidden rounded-card border border-line bg-surface">
+            <div key={p.id} className="relative aspect-square overflow-hidden rounded-card border border-line bg-photo">
               <Image src={p.imageUrl!} unoptimized={!canOptimize(p.imageUrl!)} alt="" fill priority={i < 2} sizes="(min-width: 768px) 25vw, 45vw" className="object-contain p-4" />
             </div>
           ))}

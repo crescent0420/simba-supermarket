@@ -23,14 +23,44 @@
   --color-line: #e7e5e4;
   --color-surface: #ffffff;
   --color-canvas: #fafaf9;
+  --color-on-brand: #ffffff;     /* text on bg-brand */
+  --color-warn-line: #fcd34d;
+  --color-photo: #ffffff;        /* behind product photos (they have white backgrounds) */
 
   --radius-card: 0.75rem;
   --shadow-lift: 0 6px 20px -8px rgb(28 25 23 / 0.18);
 }
 
+/*
+  Dark mode: the same token names get dark values, so no component needs "dark:" classes.
+  The <html data-theme="dark"> attribute is set before the page paints (script in layout.tsx).
+  Contrast was re-checked for every pair (axe runs on the dark pages in e2e/theme.spec.ts):
+  ink on surface 15.6:1, muted on surface 7.1:1, brand text on surface 7.9:1,
+  dark text on brand buttons 7.9:1.
+*/
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-brand: #fb923c;
+  --color-brand-strong: #fdba74;
+  --color-brand-soft: #431407;
+  --color-fresh: #34d399;
+  --color-fresh-soft: #022c22;
+  --color-danger: #f87171;
+  --color-danger-soft: #450a0a;
+  --color-warn-soft: #422006;
+  --color-warn-line: #a16207;
+  --color-ink: #f5f5f4;
+  --color-muted: #a8a29e;
+  --color-line: #44403c;
+  --color-surface: #1c1917;
+  --color-canvas: #0c0a09;
+  --color-on-brand: #1c1917;
+  --color-photo: #ffffff;
+  --shadow-lift: 0 6px 20px -8px rgb(0 0 0 / 0.6);
+}
+
 @layer base {
   html {
-    color-scheme: light;
     -webkit-text-size-adjust: 100%;
   }
   body {

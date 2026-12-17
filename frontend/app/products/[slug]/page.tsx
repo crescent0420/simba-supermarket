@@ -29,7 +29,7 @@ export default async function ProductPage({ params }: Props) {
           <ChevronLeft className="size-4" aria-hidden /> {product.category.name}
         </Link>
         <div className="mt-2 grid gap-8 md:grid-cols-2">
-          <div className="relative aspect-square overflow-hidden rounded-card border border-line bg-surface">
+          <div className="relative aspect-square overflow-hidden rounded-card border border-line bg-photo">
             {product.imageUrl ? (
               <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt={product.name} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-contain p-6" />
             ) : (

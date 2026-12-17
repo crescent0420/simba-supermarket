@@ -8,7 +8,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-strong',
+  primary: 'bg-brand text-on-brand hover:bg-brand-strong',
   secondary: 'border border-line bg-surface text-ink hover:border-ink',
   ghost: 'text-ink hover:bg-brand-soft',
   danger: 'border border-danger text-danger hover:bg-danger-soft',
@@ -111,7 +111,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 
         'flex items-start gap-2 rounded-lg border p-3 text-sm',
         tone === 'error' && 'border-danger/30 bg-danger-soft text-danger',
         tone === 'success' && 'border-fresh/30 bg-fresh-soft text-fresh',
-        tone === 'warn' && 'border-amber-300 bg-warn-soft text-ink',
+        tone === 'warn' && 'border-warn-line bg-warn-soft text-ink',
         tone === 'info' && 'border-line bg-surface text-ink',
       )}
     >
