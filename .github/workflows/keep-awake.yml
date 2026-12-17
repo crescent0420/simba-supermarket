@@ -1,0 +1,24 @@
+# Keeps the free Render API from going to sleep, so the first visitor (or a contest judge)
+# does not wait ~50 seconds. Render's free plan sleeps after 15 minutes without requests;
+# GitHub runs this every 10 minutes (sometimes a few minutes late).
+#
+# It only calls /health, which does not touch the database, so the free Neon database still
+# sleeps when nobody uses the site. One service awake all month is about 744 hours, inside
+# Render's 750 free hours per workspace.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions: {} # needs no access to the repository
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the health check
+        # --retry: a sleeping server can take ~50 s to answer the first time.
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 https://simba-api-45s8.onrender.com/health
