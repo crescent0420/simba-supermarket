@@ -8,7 +8,7 @@ const PEXELS_IDS: Record<string, number> = {
   'Baby Products': 11501481, // baby formula scoop and bottle
   'Cleaning & Sanitary': 5217897, // cleaning bottles
   'Cosmetics & Personal Care': 34689878, // make-up brushes and products
-  'Food Products': 4451867, // fruit, vegetables and bread
+  'Food Products': 30116556, // fresh groceries in a mesh bag
   General: 32550092, // supermarket aisles from above
   Household: 16411135, // vase and candle on a tray
   'Kitchen Storage': 8580727, // dry goods in jars on a shelf
