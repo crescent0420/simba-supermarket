@@ -58,6 +58,7 @@ export const fr: Dictionary = {
     payTitle: 'Payez 30 % par mobile money',
     payText: 'MTN MoMo ou Airtel Money confirme votre commande. Le magasin la prépare ensuite.',
     foodNow: 'Alimentation en stock',
+    photoCredit: 'Photos des catégories :',
     seeAll: 'Tout voir',
   },
   shop: {
@@ -77,6 +78,13 @@ export const fr: Dictionary = {
     sortPriceDesc: 'Prix décroissant',
     sortName: 'Nom A–Z',
     sortNewest: 'Nouveautés',
+    price: 'Prix (RWF)',
+    minPrice: 'Prix minimum',
+    maxPrice: 'Prix maximum',
+    minPlaceholder: 'Min',
+    maxPlaceholder: 'Max',
+    applyPrice: 'Appliquer',
+    clearPrice: 'Effacer le prix',
     inStockOnly: 'En stock uniquement',
   },
   product: {
