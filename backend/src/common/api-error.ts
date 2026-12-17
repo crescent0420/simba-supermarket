@@ -11,6 +11,7 @@ export type ErrorCode =
   | 'OUT_OF_STOCK'
   | 'INVALID_TRANSITION'
   | 'PAYMENT_DECLINED'
+  | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -22,6 +23,7 @@ const STATUS: Record<ErrorCode, number> = {
   OUT_OF_STOCK: HttpStatus.CONFLICT,
   INVALID_TRANSITION: HttpStatus.CONFLICT,
   PAYMENT_DECLINED: HttpStatus.UNPROCESSABLE_ENTITY,
+  RATE_LIMITED: HttpStatus.TOO_MANY_REQUESTS,
   INTERNAL_ERROR: HttpStatus.INTERNAL_SERVER_ERROR,
 };
 

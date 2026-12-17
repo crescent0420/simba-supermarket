@@ -1,0 +1,40 @@
+# Render Blueprint for the Simba API (backend/). See docs/deployment.md for the full guide.
+# Render reads this file when you create a "Blueprint" from the repository.
+# Values marked sync: false are NOT stored here: Render asks you for them on the first deploy.
+services:
+  - type: web
+    name: simba-api
+    runtime: node
+    plan: free
+    region: frankfurt # closest Render region to Kigali
+    rootDir: backend
+    # Only redeploy when the API or its contract changes (paths are from the repository root).
+    buildFilter:
+      paths:
+        - backend/**
+        - docs/api/**
+    # --include=dev: the build needs the Nest CLI and TypeScript, and the start needs tsx for the seed.
+    buildCommand: npm ci --include=dev && npm run build
+    # Applies new database migrations, fills an empty database once, then starts the API.
+    startCommand: npm run start:prod
+    # Does not touch the database, so it never keeps the free Neon database awake.
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Neon "direct" connection string (not the -pooler one), ending in ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a long random value once and keeps it.
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # The Vercel address of the website, e.g. https://simba-supermarket.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
+      # First admin account, created only when the database is empty.
+      - key: SEED_ADMIN_PHONE
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false

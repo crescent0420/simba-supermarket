@@ -70,6 +70,7 @@ paths:
         '200': { $ref: '#/components/responses/AuthTokens' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /auth/refresh:
     post:
       tags: [Auth]
@@ -1006,6 +1007,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    RateLimited:
+      description: Too many wrong passwords for this phone number; it is locked for a while (`RATE_LIMITED`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            error: { code: RATE_LIMITED, message: Too many wrong passwords. Try again in 15 minutes. }
 
   schemas:
     # ---- envelope
@@ -1026,7 +1035,7 @@ components:
           properties:
             code:
               type: string
-              enum: [VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, OUT_OF_STOCK, INVALID_TRANSITION, PAYMENT_DECLINED, INTERNAL_ERROR]
+              enum: [VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, OUT_OF_STOCK, INVALID_TRANSITION, PAYMENT_DECLINED, RATE_LIMITED, INTERNAL_ERROR]
             message: { type: string }
             details: {}
     PageMeta:

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import swaggerUi from 'swagger-ui-express';
 import { APP_CONFIG, type AppConfig } from './config.js';
@@ -20,6 +21,22 @@ export function configureApp(app: NestExpressApplication) {
 
   app.setGlobalPrefix('api/v1');
   app.enableCors({ origin: config.corsOrigin });
+
+  // Basic security headers on every answer (the same idea as the "helmet" package, without a new
+  // dependency: the API only returns JSON, plus the docs page).
+  app.disable('x-powered-by'); // do not advertise that this is Express
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff'); // the browser must trust our Content-Type
+    res.setHeader('X-Frame-Options', 'DENY'); // no other site can show our pages in a frame
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+
+  // Health check for the hosting platform (Render calls it to see that the server is up).
+  // It does not touch the database, so it never wakes a sleeping free database.
+  app.use('/health', (_req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
   app.useBodyParser('json', { limit: '100kb' });
 
   // Interactive API docs (not under /api/v1, so the validator ignores them).

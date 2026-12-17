@@ -47,6 +47,41 @@ describe('auth', () => {
     expect(wrongPassword.body.error).toEqual(unknownPhone.body.error);
   });
 
+  it('locks a phone number for 15 minutes after 5 wrong passwords (429 RATE_LIMITED)', async () => {
+    const phone = uniquePhone();
+    await ctx.http().post('/api/v1/auth/register').send({ phone, password: PASSWORD, fullName: 'Locked Out' }).expect(201);
+    for (let i = 0; i < 5; i++) {
+      await ctx.http().post('/api/v1/auth/login').send({ phone, password: 'wrong-password' }).expect(401);
+    }
+    // Even the right password is refused now, so guessing cannot continue.
+    const locked = await ctx.http().post('/api/v1/auth/login').send({ phone, password: PASSWORD }).expect(429);
+    expect(locked.body.error.code).toBe('RATE_LIMITED');
+    expect(locked.body.error.message).toMatch(/Try again in 15 minutes/);
+    // Other people are not affected.
+    const other = uniquePhone();
+    await ctx.http().post('/api/v1/auth/register').send({ phone: other, password: PASSWORD, fullName: 'Not Locked' }).expect(201);
+    await ctx.http().post('/api/v1/auth/login').send({ phone: other, password: PASSWORD }).expect(200);
+  });
+
+  it('10 wrong passwords sent at the same moment: only 5 are checked, the rest get 429', async () => {
+    const phone = uniquePhone();
+    await ctx.http().post('/api/v1/auth/register').send({ phone, password: PASSWORD, fullName: 'Rushed' }).expect(201);
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, () => ctx.http().post('/api/v1/auth/login').send({ phone, password: 'wrong-password' })),
+    );
+    const statuses = answers.map((res) => res.status).sort();
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
+  });
+
+  it('a successful login clears the failed attempts', async () => {
+    const phone = uniquePhone();
+    await ctx.http().post('/api/v1/auth/register').send({ phone, password: PASSWORD, fullName: 'Forgetful' }).expect(201);
+    for (let i = 0; i < 4; i++) await ctx.http().post('/api/v1/auth/login').send({ phone, password: 'wrong-password' }).expect(401);
+    await ctx.http().post('/api/v1/auth/login').send({ phone, password: PASSWORD }).expect(200);
+    for (let i = 0; i < 4; i++) await ctx.http().post('/api/v1/auth/login').send({ phone, password: 'wrong-password' }).expect(401);
+    await ctx.http().post('/api/v1/auth/login').send({ phone, password: PASSWORD }).expect(200);
+  });
+
   it('refresh rotates the token: the old refresh token stops working', async () => {
     const { refreshToken } = await userWithToken(ctx);
     const res = await ctx.http().post('/api/v1/auth/refresh').send({ refreshToken }).expect(200);
