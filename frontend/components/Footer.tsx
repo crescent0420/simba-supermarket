@@ -6,7 +6,10 @@ export default async function Footer() {
   return (
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>{t.footer.tagline}</p>
+        <div className="flex flex-col gap-1">
+          <p>{t.footer.tagline}</p>
+          <p className="text-xs">{t.footer.notice}</p>
+        </div>
         <nav aria-label={t.footer.label} className="flex gap-4">
           <Link href="/shop" className="hover:text-ink">{t.header.shop}</Link>
           <Link href="/branches" className="hover:text-ink">{t.header.branches}</Link>

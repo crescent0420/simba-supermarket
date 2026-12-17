@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -39,8 +40,10 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-heading text-xl font-bold text-brand" aria-label={t.header.home}>
-          Simba
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-heading text-xl font-bold text-brand" aria-label={t.header.home}>
+          {/* Round white badge: reads on the light and the dark theme. */}
+          <Image src="/logo.png" alt="" width={40} height={40} priority className="size-10 rounded-full ring-1 ring-line" />
+          <span className="hidden sm:inline">Simba</span>
         </Link>
 
         <form action={search} role="search" className="relative hidden flex-1 md:block">

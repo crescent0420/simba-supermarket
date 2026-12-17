@@ -17,7 +17,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: t.meta.title, template: '%s · Simba Supermarket' },
     description: t.meta.description,
-    icons: { icon: '/icon.svg' },
   };
 }
 

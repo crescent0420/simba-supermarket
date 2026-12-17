@@ -41,6 +41,7 @@ export const rw: Dictionary = {
   },
   footer: {
     tagline: 'Simba Supermarket · Kigali na Musanze · Ishyura na MTN MoMo cyangwa Airtel Money',
+    notice: "Uyu ni umushinga w'igerageza w'umunyeshuri, nta sano ufitanye na Simba Supermarket. Nta gutumiza cyangwa kwishyura nyabyo bibaho.",
     label: 'Ahasoza',
   },
   home: {
