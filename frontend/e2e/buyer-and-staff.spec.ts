@@ -80,7 +80,8 @@ test.describe.serial('buyer to completed order', () => {
 
     await page.getByLabel('Mobile money PIN (demo)').fill('0000');
     await page.getByRole('button', { name: /^Pay RWF/ }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
+    // Filtered by text: Next.js also has an empty role=alert route announcer on the page.
+    await expect(page.getByRole('alert').filter({ hasText: 'declined' })).toBeVisible();
     await expect(page).toHaveURL(/\/pay$/);
 
     await page.getByLabel('Mobile money PIN (demo)').fill('1234');

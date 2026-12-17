@@ -39,3 +39,13 @@ for (const path of ['/', '/shop', '/login', '/cart']) {
     expect(serious).toEqual([]);
   });
 }
+
+test('the language list is readable in dark mode (dark options, light text)', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  const colours = await page.locator('select option').first().evaluate((o) => {
+    const s = getComputedStyle(o);
+    return [s.backgroundColor, s.color];
+  });
+  expect(colours).toEqual(['rgb(28, 25, 23)', 'rgb(245, 245, 244)']);
+});

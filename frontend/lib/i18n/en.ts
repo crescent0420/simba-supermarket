@@ -42,6 +42,7 @@ export const en = {
   },
   footer: {
     tagline: 'Simba Supermarket · Kigali and Musanze · Pay with MTN MoMo or Airtel Money',
+    notice: 'Student demo project, not affiliated with Simba Supermarket. No real orders or payments.',
     label: 'Footer',
   },
   home: {
