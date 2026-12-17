@@ -14,13 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Search = Record<string, string | string[] | undefined>;
 const ALLOWED = ['q', 'category', 'sort', 'inStock', 'minPrice', 'maxPrice', 'page'] as const;
+const NUMERIC = new Set<string>(['minPrice', 'maxPrice', 'page']);
 
 /** Keeps only the filters the API knows, so a strange URL cannot cause a 400. */
 function cleanSearch(params: Search) {
   const out = new URLSearchParams();
   for (const key of ALLOWED) {
     const value = params[key];
-    if (typeof value === 'string' && value !== '') out.set(key, value);
+    if (typeof value !== 'string' || value === '') continue;
+    // Numbers must be whole and not negative, like the API expects ("abc" or "-5" is dropped).
+    if (NUMERIC.has(key) && !/^\d{1,9}$/.test(value)) continue;
+    out.set(key, value);
   }
   return out;
 }

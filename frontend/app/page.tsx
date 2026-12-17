@@ -4,6 +4,7 @@ import { Bike, Smartphone, Store } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
 import { ButtonLink } from '@/components/ui';
 import { canOptimize } from '@/lib/images';
+import { categoryPhoto } from '@/lib/categoryPhotos';
 import { getBranches, getCategories, getProducts } from '@/lib/server/catalogue';
 import { categoryName } from '@/lib/i18n';
 import { getT } from '@/lib/i18n/server';
@@ -49,15 +50,30 @@ export default async function Home() {
       <section aria-labelledby="categories">
         <h2 id="categories" className="mb-4 text-2xl font-bold">{t.home.byCategory}</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {categories.map((c) => (
-            <li key={c.id}>
-              <Link href={`/shop?category=${c.slug}`} className="flex min-h-20 flex-col justify-center rounded-card border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-ink">
-                <span className="font-semibold">{categoryName(t, c.name)}</span>
-                <span className="text-sm text-muted">{t.common.products(String(c.productCount ?? 0))}</span>
-              </Link>
-            </li>
-          ))}
+          {categories.map((c) => {
+            const photo = categoryPhoto(c.name);
+            return (
+              <li key={c.id}>
+                <Link href={`/shop?category=${c.slug}`} className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink">
+                  {photo && (
+                    <div className="relative aspect-[4/3] overflow-hidden bg-canvas">
+                      {/* Decorative: the category name below says what it is. */}
+                      <Image src={photo} unoptimized alt="" fill sizes="(min-width: 1024px) 270px, (min-width: 640px) 30vw, 45vw"
+                        className="object-cover transition duration-300 group-hover:scale-[1.04]" />
+                    </div>
+                  )}
+                  <div className="flex min-h-20 flex-col justify-center p-4">
+                    <span className="font-semibold">{categoryName(t, c.name)}</span>
+                    <span className="text-sm text-muted">{t.common.products(String(c.productCount ?? 0))}</span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
+        <p className="mt-2 text-xs text-muted">
+          {t.home.photoCredit} <a href="https://www.pexels.com" className="underline hover:text-ink">Pexels</a>
+        </p>
       </section>
 
       <section aria-labelledby="how" className="grid gap-4 md:grid-cols-3">

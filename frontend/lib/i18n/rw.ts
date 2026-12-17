@@ -58,6 +58,7 @@ export const rw: Dictionary = {
     payTitle: 'Ishyura 30% na Mobile Money',
     payText: 'MTN MoMo cyangwa Airtel Money byemeza ibyo watumije. Hanyuma iduka rirabitegura.',
     foodNow: 'Ibiribwa bihari ubu',
+    photoCredit: "Amafoto y'ibyiciro:",
     seeAll: 'Reba byose',
   },
   shop: {
@@ -77,6 +78,13 @@ export const rw: Dictionary = {
     sortPriceDesc: 'Igiciro: kinini mbere',
     sortName: 'Izina A–Z',
     sortNewest: 'Ibishya',
+    price: 'Igiciro (RWF)',
+    minPrice: 'Igiciro gito',
+    maxPrice: 'Igiciro kinini',
+    minPlaceholder: 'Gito',
+    maxPlaceholder: 'Kinini',
+    applyPrice: 'Shyiraho',
+    clearPrice: 'Kuraho igiciro',
     inStockOnly: 'Ibihari gusa',
   },
   product: {

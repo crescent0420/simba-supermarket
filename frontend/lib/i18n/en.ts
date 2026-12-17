@@ -59,6 +59,7 @@ export const en = {
     payTitle: 'Pay 30% by mobile money',
     payText: 'MTN MoMo or Airtel Money confirms your order. The shop then prepares it.',
     foodNow: 'Food in stock now',
+    photoCredit: 'Category photos:',
     seeAll: 'See all',
   },
   shop: {
@@ -78,6 +79,13 @@ export const en = {
     sortPriceDesc: 'Price: high to low',
     sortName: 'Name A–Z',
     sortNewest: 'Newest',
+    price: 'Price (RWF)',
+    minPrice: 'Lowest price',
+    maxPrice: 'Highest price',
+    minPlaceholder: 'Min',
+    maxPlaceholder: 'Max',
+    applyPrice: 'Apply',
+    clearPrice: 'Clear price',
     inStockOnly: 'In stock only',
   },
   product: {
