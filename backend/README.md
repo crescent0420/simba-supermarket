@@ -37,13 +37,15 @@ Generate a JWT secret with `openssl rand -hex 32` (or any 32+ random characters)
 ## Test
 
 ```bash
-npm run test:db     # migrates + seeds the TEST database, then runs every test (98)
+npm run test:db     # migrates + seeds the TEST database, then runs every test (121)
+npm run test:db -- --coverage   # same, with a coverage report (fails under 95% lines / 80% branches)
 npm run test:e2e    # only the API tests
 npm run typecheck
 npm run api:lint    # the OpenAPI contract is valid
 ```
 
 The tests refuse to run unless `DATABASE_URL` contains `test`, so they cannot touch dev data.
+GitHub Actions runs all of this on every pull request (`.github/workflows/ci.yml`).
 
 ## How a request flows
 
@@ -67,12 +69,14 @@ They live in `.env`, so they can change without code.
 | `DELIVERY_ROAD_FACTOR_PERCENT` | 130 | Road distance = straight-line distance x 1.3 |
 | `SMALL_ORDER_THRESHOLD_RWF`, `SMALL_ORDER_FEE_RWF` | 5000, 500 | Delivery baskets under 5,000 RWF pay 500 RWF more |
 | `FREE_DELIVERY_THRESHOLD_RWF` | 30000 | From 30,000 RWF the delivery fee is 0 |
-| `DEPOSIT_PERCENT` | 30 | Deposit due at checkout, rounded up to a whole franc |
+| `DEPOSIT_PERCENT` | 30 | Deposit due at checkout, rounded up to a whole franc (confirmed by Crescent 2026-12-17) |
+| `PAYMENT_WINDOW_MINUTES` | 30 | Unpaid orders are cancelled after this; a sweep runs every minute and late payments are refused |
 
 Distance: each branch and each delivery address has a map pin (latitude, longitude). The server measures the
 straight line between them with the Haversine formula (`src/orders/delivery-pricing.ts`) and multiplies by the road
 factor. No paid maps service is needed. `POST /checkout/quote` shows the buyer the breakdown, and checkout saves the
-same numbers on the order. Pickup is free. Branch pins in `prisma/data/branches.json` are approximate sector centres.
+same numbers on the order. Pickup is free. Branch pins in `prisma/data/branches.json`: Kigali Central (KN 6 Ave, Kiyovu) and Kimironko
+(KG 11 Ave) are taken from OpenStreetMap; the other seven are not on OpenStreetMap and are still approximate sector centres.
 
 Stock goes down when the deposit is paid (not at checkout) and comes back if a paid order is cancelled.
 
@@ -84,4 +88,5 @@ Stock goes down when the deposit is paid (not at checkout) and comes back if a p
 - `src/common/`: errors, envelope, paging, money, slugs, views
 - `prisma/`: schema, migrations (with hand-written CHECK constraints), seed
 - `test/database.test.ts`, `test/api-design.test.ts`: Step 2 and 3 checks
+- `test/unit/`: settings, error envelope and the unpaid-order sweep, without a database
 - `test/e2e/`: API tests per module, plus `routes.e2e.test.ts` (code and contract have the same 44 routes and permissions)

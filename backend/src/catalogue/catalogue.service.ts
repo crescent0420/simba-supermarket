@@ -14,6 +14,7 @@ export interface ProductQuery {
   maxPrice?: number;
   inStock?: boolean;
   sort?: 'relevance' | 'price_asc' | 'price_desc' | 'name_asc' | 'newest';
+  visibility?: 'active' | 'hidden' | 'all';
   page?: number;
   pageSize?: number;
 }
@@ -64,9 +65,12 @@ export class CatalogueService {
   async listProducts(query: ProductQuery, viewerRole?: Role): Promise<Page<ReturnType<typeof productView>>> {
     const { page, pageSize, skip, take } = paging(query);
     // Price filters use the regular price; the shop shows discounts on top.
+    // Only admins may look at hidden products; for anyone else `visibility` is ignored.
+    const visibility = viewerRole === 'ADMIN' ? (query.visibility ?? 'active') : 'active';
     const where: Prisma.ProductWhereInput = {
-      isActive: true,
-      category: { isActive: true, ...(query.category && { slug: query.category }) },
+      ...(visibility === 'active' && { isActive: true }),
+      ...(visibility === 'hidden' && { isActive: false }),
+      category: { ...(visibility === 'active' && { isActive: true }), ...(query.category && { slug: query.category }) },
       ...(query.q && { name: { contains: query.q, mode: 'insensitive' } }),
       ...((query.minPrice !== undefined || query.maxPrice !== undefined) && {
         price: { gte: query.minPrice, lte: query.maxPrice },

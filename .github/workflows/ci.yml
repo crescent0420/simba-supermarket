@@ -1,0 +1,110 @@
+# Runs on every pull request and on main: the same checks as on a laptop, on a clean machine.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (API + database)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        # A throwaway database that only lives for this job, so no password is needed.
+        env:
+          POSTGRES_DB: simba_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Write .env.test (random secrets, made fresh for this run)
+        run: |
+          {
+            echo 'DATABASE_URL="postgresql://postgres@localhost:5432/simba_test"'
+            echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
+            echo 'SEED_ADMIN_PHONE=0780000001'
+            echo "SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+          } > .env.test
+      - run: npm run typecheck
+      - run: npm run api:lint
+      - name: Tests with coverage
+        run: npm run test:db -- --coverage
+
+  frontend:
+    name: Frontend checks, unit and browser tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: simba_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Make throwaway secrets for this run
+        run: |
+          echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PHONE=0780000001" >> "$GITHUB_ENV"
+      - name: Start the API on a fresh database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/simba_e2e
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          SEED_ADMIN_PHONE="$E2E_ADMIN_PHONE" SEED_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" npx tsx prisma/seed.ts
+          npm run build
+          nohup node dist/main.js > ../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3001/api/v1/branches > /dev/null && exit 0; sleep 1; done; exit 1
+      - name: Install, typecheck, lint, build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm run test:unit
+          npm run build
+      - name: Browser tests (Playwright + axe-core)
+        working-directory: frontend
+        env:
+          BACKEND_URL: http://localhost:3001
+        run: |
+          npx playwright install --with-deps chromium
+          nohup npm start > ../web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
+          npm run test:e2e
+      - name: Server logs (on failure)
+        if: failure()
+        run: tail -n 100 api.log web.log

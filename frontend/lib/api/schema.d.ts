@@ -155,7 +155,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Browse, search, filter and sort active products */
+        /** Browse, search, filter and sort active products (admins can also list hidden ones) */
         get: operations["listProducts"];
         put?: never;
         /** Add a product */
@@ -512,6 +512,8 @@ export interface paths {
          * @description Simulated provider: phone must be `07XXXXXXXX`, PIN 4 digits, PIN `0000` is declined.
          *     On success: payment `SUCCESS`, stock decreased, order moves to `PENDING`.
          *     On decline: payment `FAILED`, order stays `PENDING_PAYMENT`, the buyer can try again.
+         *     The deposit must be paid within 30 minutes of checkout (setting `PAYMENT_WINDOW_MINUTES`); after that the
+         *     order is cancelled (a sweep runs every minute) and a late payment gets 409 `INVALID_TRANSITION`.
          *     The PIN is never stored or logged.
          */
         post: operations["payDeposit"];
@@ -1466,6 +1468,8 @@ export interface operations {
                 maxPrice?: number;
                 inStock?: boolean;
                 sort?: "relevance" | "price_asc" | "price_desc" | "name_asc" | "newest";
+                /** @description Admins only: `hidden` lists switched-off products, `all` lists both. Ignored for everyone else (they only see products on sale). */
+                visibility?: "active" | "hidden" | "all";
                 page?: components["parameters"]["Page"];
                 pageSize?: components["parameters"]["PageSize"];
             };

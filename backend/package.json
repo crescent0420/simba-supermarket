@@ -79,6 +79,24 @@
           }
         }
       ]
+    },
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/generated/**",
+      "!src/main.ts"
+    ],
+    "coverageReporters": [
+      "text-summary",
+      "text",
+      "lcov"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 95,
+        "statements": 95
+      }
     }
   }
 }

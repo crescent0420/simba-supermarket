@@ -337,3 +337,44 @@ describe('dashboard', () => {
     await ctx.http().get('/api/v1/dashboard/summary').set(bearer(buyer.token)).expect(403);
   });
 });
+
+describe('unpaid orders expire', () => {
+  // The payment window is a setting (PAYMENT_WINDOW_MINUTES, 30 by default).
+  const longAgo = () => new Date(Date.now() - 31 * 60 * 1000);
+
+  async function unpaidOrder(createdAt?: Date) {
+    const a = await product(1000, 10);
+    const buyer = await buyerWithCart([{ productId: a.id, quantity: 2 }]);
+    const { orderNumber } = (await ctx.http().post('/api/v1/orders').set(bearer(buyer.token)).send(pickup()).expect(201)).body.data;
+    if (createdAt) await ctx.prisma.order.update({ where: { orderNumber }, data: { createdAt } });
+    return { a, buyer, orderNumber: orderNumber as string };
+  }
+
+  it('the sweep cancels orders left unpaid past the window, and only those', async () => {
+    const old = await unpaidOrder(longAgo());
+    const fresh = await unpaidOrder();
+    const paidOld = await unpaidOrder();
+    await ctx.http().post(`/api/v1/orders/${paidOld.orderNumber}/deposit`).set(bearer(paidOld.buyer.token)).send(momo()).expect(200);
+    await ctx.prisma.order.update({ where: { orderNumber: paidOld.orderNumber }, data: { createdAt: longAgo() } });
+
+    const { OrdersService } = await import('../../src/orders/orders.service.js');
+    const expired = await ctx.app.get(OrdersService).expireUnpaid();
+    expect(expired).toBeGreaterThanOrEqual(1);
+
+    const order = (await ctx.http().get(`/api/v1/orders/${old.orderNumber}`).set(bearer(old.buyer.token)).expect(200)).body.data;
+    expect(order.status).toBe('CANCELLED');
+    expect(order.statusHistory.at(-1)).toMatchObject({ fromStatus: 'PENDING_PAYMENT', toStatus: 'CANCELLED', note: 'Deposit not paid within 30 minutes (automatic)' });
+    expect(await stockOf(old.a.id)).toBe(10); // stock was never taken
+    expect((await ctx.prisma.order.findUniqueOrThrow({ where: { orderNumber: fresh.orderNumber } })).status).toBe('PENDING_PAYMENT');
+    expect((await ctx.prisma.order.findUniqueOrThrow({ where: { orderNumber: paidOld.orderNumber } })).status).toBe('PENDING');
+  });
+
+  it('paying after the window is refused (409) and cancels the order, even before the sweep runs', async () => {
+    const old = await unpaidOrder(longAgo());
+    const res = await ctx.http().post(`/api/v1/orders/${old.orderNumber}/deposit`).set(bearer(old.buyer.token)).send(momo()).expect(409);
+    expect(res.body.error).toMatchObject({ code: 'INVALID_TRANSITION', message: 'This order expired because the deposit was not paid within 30 minutes. Please order again.' });
+    expect((await ctx.prisma.order.findUniqueOrThrow({ where: { orderNumber: old.orderNumber } })).status).toBe('CANCELLED');
+    expect(await ctx.prisma.payment.count({ where: { order: { orderNumber: old.orderNumber } } })).toBe(0);
+    expect(await stockOf(old.a.id)).toBe(10);
+  });
+});

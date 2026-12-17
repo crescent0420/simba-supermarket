@@ -89,19 +89,20 @@ export default function AdminProductsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
+  const [visibility, setVisibility] = useState<'active' | 'hidden' | 'all'>('active');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<Product> | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const load = () => api<Page<Product>>('GET', `/products${query({ q: search, page, pageSize: 25, sort: 'newest' })}`).then(setData);
+  const load = () => api<Page<Product>>('GET', `/products${query({ q: search, visibility, page, pageSize: 25, sort: 'newest' })}`).then(setData);
   useEffect(() => {
     api<Category[]>('GET', '/categories').then(setCategories);
   }, []);
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, page]);
+  }, [search, visibility, page]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
@@ -119,9 +120,13 @@ export default function AdminProductsPage() {
       )}
       <form className="mb-6 flex items-end gap-3" onSubmit={(e) => { e.preventDefault(); setSearch(q.trim()); setPage(1); }}>
         <div className="flex-1"><Field id="q" label="Find a product" type="search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <SelectField id="visibility" label="Show" value={visibility} onChange={(e) => { setVisibility(e.target.value as typeof visibility); setPage(1); }}>
+          <option value="active">On sale</option>
+          <option value="hidden">Hidden</option>
+          <option value="all">All</option>
+        </SelectField>
         <Button type="submit" variant="secondary">Search</Button>
       </form>
-      <p className="mb-3 text-sm text-muted">This list shows products that are on sale. A hidden product can still be opened from its link while you are logged in as admin.</p>
       {!data ? <Spinner /> : data.items.length === 0 ? <Notice>No products found.</Notice> : (
         <div className="overflow-x-auto rounded-card border border-line bg-surface">
           <table className="w-full min-w-[40rem] text-left text-sm">
@@ -135,7 +140,7 @@ export default function AdminProductsPage() {
             <tbody>
               {data.items.map((p) => (
                 <tr key={p.id} className="border-b border-line last:border-0">
-                  <td className="p-3">{p.name}<span className="block text-muted">{p.unit}</span></td>
+                  <td className="p-3">{p.name}<span className="block text-muted">{p.unit}{p.isActive === false && <span className="ml-2 font-semibold text-danger">Hidden</span>}</span></td>
                   <td className="p-3">{p.category.name}</td>
                   <td className="p-3 text-right tabular-nums">{p.discountPrice ? <><s className="text-muted">{rwf(p.price)}</s> {rwf(p.discountPrice)}</> : rwf(p.price)}</td>
                   <td className="p-3 text-right tabular-nums">{p.stockQty}</td>
