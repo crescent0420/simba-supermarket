@@ -38,67 +38,78 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-heading text-xl font-bold text-brand" aria-label={t.header.home}>
-          {/* Round white badge: reads on the light and the dark theme. */}
-          <Image src="/logo.png" alt="" width={40} height={40} priority className="size-10 rounded-full ring-1 ring-line" />
-          <span className="hidden sm:inline">Simba</span>
-        </Link>
+    <header className="sticky top-0 z-40 shadow-md">
+      {/* Orange bar with white text, like the Simba 2.0 design. */}
+      <div className="site-bar bg-header text-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5">
+            {/* Round white badge: reads on the orange bar in both themes. */}
+            <Image src="/logo.png" alt="" width={44} height={44} priority className="size-11 rounded-full ring-2 ring-white/70" />
+            {/* The link's name is its visible text; on phones only the badge shows, so it gets a hidden name. */}
+            <span className="sr-only sm:hidden">{t.header.home}</span>
+            <span className="hidden flex-col leading-tight sm:flex">
+              <span className="font-heading text-xl font-bold">Simba</span>
+              <span className="text-xs font-semibold text-white">{t.header.tagline}</span>
+            </span>
+          </Link>
 
-        <form action={search} role="search" className="relative hidden flex-1 md:block">
-          <label htmlFor="header-search" className="sr-only">{t.header.searchLabel}</label>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input id="header-search" name="q" type="search" placeholder={t.header.searchPlaceholder} className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3" />
-        </form>
+          <form action={search} role="search" className="relative hidden flex-1 md:block">
+            <label htmlFor="header-search" className="sr-only">{t.header.searchLabel}</label>
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input id="header-search" name="q" type="search" placeholder={t.header.searchPlaceholder}
+              className="min-h-11 w-full rounded-full border-0 bg-surface pl-10 pr-4 text-ink placeholder:text-muted" />
+          </form>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={pathname.startsWith(l.href) ? 'page' : undefined}
-              className={clsx('rounded-lg px-3 py-2 font-semibold hover:bg-brand-soft', pathname.startsWith(l.href) && 'text-brand')}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-1 md:ml-0">
-          <LanguageSwitcher />
-          <ThemeToggle />
-          {canShop && (
-            <Link href="/cart" className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={t.header.cart(itemCount)}>
-              <ShoppingBasket className="size-5" aria-hidden />
-              {itemCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-bold leading-5 text-on-brand">{itemCount}</span>
-              )}
-            </Link>
-          )}
-          {!loading && (user ? (
-            <div className="hidden items-center gap-1 md:flex">
-              <Link href="/account" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold hover:bg-brand-soft">
-                <User className="size-4" aria-hidden />
-                {user.fullName.split(' ')[0]}
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} aria-current={pathname.startsWith(l.href) ? 'page' : undefined}
+                className={clsx('rounded-full px-3 py-2 font-semibold hover:bg-black/15', pathname.startsWith(l.href) && 'bg-black/20')}>
+                {l.label}
               </Link>
-              <button type="button" onClick={() => logout().then(() => router.push('/'))} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft" aria-label={t.header.logOut}>
-                <LogOut className="size-4" aria-hidden />
-              </button>
-            </div>
-          ) : (
-            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand hover:bg-brand-strong md:inline-flex">
-              {t.header.logIn}
-            </Link>
-          ))}
-          <button type="button" className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-soft md:hidden"
-            aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.header.closeMenu : t.header.openMenu} onClick={() => setOpen(!open)}>
-            {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
-          </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <LanguageSwitcher />
+            <ThemeToggle />
+            {canShop && (
+              <Link href="/cart" aria-label={t.header.cart(itemCount)}
+                className="relative inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-3 font-semibold text-header hover:bg-white/90 sm:px-4">
+                <ShoppingBasket className="size-5" aria-hidden />
+                <span className="hidden sm:inline">{t.header.cartButton}</span>
+                {itemCount > 0 && (
+                  <span className="min-w-5 rounded-full bg-header px-1.5 text-center text-xs font-bold leading-5 text-white">{itemCount}</span>
+                )}
+              </Link>
+            )}
+            {!loading && (user ? (
+              <div className="hidden items-center gap-1 md:flex">
+                <Link href="/account" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-semibold hover:bg-black/15">
+                  <User className="size-4" aria-hidden />
+                  {user.fullName.split(' ')[0]}
+                </Link>
+                <button type="button" onClick={() => logout().then(() => router.push('/'))} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-black/15" aria-label={t.header.logOut}>
+                  <LogOut className="size-4" aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="hidden min-h-11 items-center rounded-full border-2 border-white px-4 font-semibold hover:bg-black/15 md:inline-flex">
+                {t.header.logIn}
+              </Link>
+            ))}
+            <button type="button" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-black/15 md:hidden"
+              aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.header.closeMenu : t.header.openMenu} onClick={() => setOpen(!open)}>
+              {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+            </button>
+          </div>
         </div>
       </div>
 
       {open && (
-        <div id="mobile-menu" className="border-t border-line px-4 pb-4 md:hidden">
+        <div id="mobile-menu" className="border-b border-line bg-surface px-4 pb-4 md:hidden">
           <form action={search} role="search" className="py-3">
             <label htmlFor="mobile-search" className="sr-only">{t.header.searchLabel}</label>
-            <input id="mobile-search" name="q" type="search" placeholder={t.header.searchLabel} className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3" />
+            <input id="mobile-search" name="q" type="search" placeholder={t.header.searchLabel} className="min-h-11 w-full rounded-full border border-line bg-canvas px-4" />
           </form>
           <nav aria-label="Mobile" className="flex flex-col">
             {links.map((l) => (

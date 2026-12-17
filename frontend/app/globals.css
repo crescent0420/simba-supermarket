@@ -22,7 +22,8 @@
   --color-muted: #57534e;        /* on white: 7.4:1 */
   --color-line: #e7e5e4;
   --color-surface: #ffffff;
-  --color-canvas: #fafaf9;
+  --color-canvas: #fdf8f4;       /* warm peach page background (Simba 2.0 look) */
+  --color-header: #c2410c;       /* orange top bar, white text on it: 5.2:1 */
   --color-on-brand: #ffffff;     /* text on bg-brand */
   --color-warn-line: #fcd34d;
   --color-photo: #ffffff;        /* behind product photos (they have white backgrounds) */
@@ -54,6 +55,7 @@
   --color-line: #44403c;
   --color-surface: #1c1917;
   --color-canvas: #0c0a09;
+  --color-header: #7c2d12;       /* darker orange bar at night, white text: 9.5:1 */
   --color-on-brand: #1c1917;
   --color-photo: #ffffff;
   --shadow-lift: 0 6px 20px -8px rgb(0 0 0 / 0.6);
@@ -75,6 +77,10 @@
   :focus-visible {
     outline: 3px solid var(--color-brand);
     outline-offset: 2px;
+  }
+  /* The orange outline would disappear on the orange header bar. */
+  .site-bar :focus-visible {
+    outline-color: #ffffff;
   }
   button, [role="button"], a {
     cursor: pointer;

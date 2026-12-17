@@ -21,6 +21,8 @@ export const rw: Dictionary = {
     phoneHint: 'Imibare 10 itangirwa na 07',
   },
   header: {
+    tagline: 'Isoko ryo kuri murandasi mu Rwanda',
+    cartButton: 'Igitebo',
     home: 'Simba Supermarket, ahabanza',
     shop: 'Guhaha',
     branches: 'Amashami',
@@ -63,6 +65,8 @@ export const rw: Dictionary = {
     seeAll: 'Reba byose',
   },
   shop: {
+    filters: 'Gushungura',
+    bannerCredit: 'Ifoto: Pexels',
     allProducts: 'Ibicuruzwa byose',
     resultsFor: (q) => `Ibyabonetse kuri “${q}”`,
     categories: 'Ibyiciro',

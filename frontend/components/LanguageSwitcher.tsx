@@ -11,7 +11,7 @@ export default function LanguageSwitcher() {
   const t = useT();
   const router = useRouter();
   return (
-    <label className="relative inline-flex min-h-11 items-center rounded-lg hover:bg-brand-soft">
+    <label className="relative inline-flex min-h-11 items-center rounded-lg hover:bg-black/15">
       <span className="sr-only">{t.common.language}</span>
       <Languages className="pointer-events-none absolute left-2.5 size-4" aria-hidden />
       <select
