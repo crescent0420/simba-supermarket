@@ -71,7 +71,8 @@ async function main() {
       await prisma.product.upsert({
         where: { legacyId: p.id },
         update: data,
-        create: { legacyId: p.id, ...data },
+        // A price of 1 RWF in the source is a placeholder (two bakery baskets): start hidden.
+        create: { legacyId: p.id, ...data, isActive: p.price > 1 },
       });
     }
 

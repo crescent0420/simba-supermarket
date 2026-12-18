@@ -150,6 +150,57 @@ describe('profile', () => {
   });
 });
 
+describe('demo login', () => {
+  const phones = ['0799000001', '0799000002'];
+  beforeAll(async () => {
+    // Start from no demo accounts, so "created on first use" is really tested.
+    await ctx.prisma.user.deleteMany({ where: { phone: { in: phones } } });
+    if (!(await ctx.prisma.branch.findFirst({ where: { isActive: true } }))) {
+      await ctx.prisma.branch.create({ data: { name: `Demo Test Branch ${Date.now()}`, slug: `demo-test-${Date.now()}`, district: 'Gasabo', address: 'KG 1 Ave' } });
+    }
+  });
+
+  it('logs in as the demo shopper, creating it once and reusing it after', async () => {
+    const first = await ctx.http().post('/api/v1/auth/demo').send({ account: 'buyer' }).expect(200);
+    expect(first.body.data.user).toMatchObject({ phone: '0799000001', fullName: 'Demo Shopper', role: 'BUYER', branch: null });
+    const again = await ctx.http().post('/api/v1/auth/demo').send({ account: 'buyer' }).expect(200);
+    expect(again.body.data.user.id).toBe(first.body.data.user.id);
+    // The token works like a normal one.
+    await ctx.http().get('/api/v1/cart').set(bearer(first.body.data.accessToken)).expect(200);
+  });
+
+  it('logs in as the demo branch rep of the first active branch, who sees the staff dashboard', async () => {
+    const res = await ctx.http().post('/api/v1/auth/demo').send({ account: 'staff' }).expect(200);
+    const firstBranch = await ctx.prisma.branch.findFirst({ where: { isActive: true }, orderBy: { id: 'asc' } });
+    expect(res.body.data.user).toMatchObject({ role: 'BRANCH_REP', branch: { id: firstBranch!.id } });
+    await ctx.http().get('/api/v1/dashboard/summary').set(bearer(res.body.data.accessToken)).expect(200);
+  });
+
+  it('demo accounts have no usable password and their numbers cannot be registered', async () => {
+    await ctx.http().post('/api/v1/auth/login').send({ phone: '0799000001', password: PASSWORD }).expect(401);
+    const res = await ctx.http().post('/api/v1/auth/register').send({ phone: '0799000002', password: PASSWORD, fullName: 'Not Demo' }).expect(409);
+    expect(res.body.error.code).toBe('CONFLICT');
+  });
+
+  it('refuses an unknown demo account (400) and is off when DEMO_LOGIN=false (404)', async () => {
+    await ctx.http().post('/api/v1/auth/demo').send({ account: 'admin' }).expect(400);
+    process.env.DEMO_LOGIN = 'false';
+    const off = await createTestApp();
+    try {
+      await off.http().post('/api/v1/auth/demo').send({ account: 'buyer' }).expect(404);
+    } finally {
+      delete process.env.DEMO_LOGIN;
+      await off.app.close();
+    }
+  });
+
+  it('never hands out a real account that took a demo number earlier', async () => {
+    await ctx.prisma.user.update({ where: { phone: '0799000001' }, data: { fullName: 'Someone Real' } });
+    await ctx.http().post('/api/v1/auth/demo').send({ account: 'buyer' }).expect(409);
+    await ctx.prisma.user.update({ where: { phone: '0799000001' }, data: { fullName: 'Demo Shopper' } });
+  });
+});
+
 describe('token safety', () => {
   it('the same refresh token used twice at the same moment works only once', async () => {
     const { refreshToken } = await userWithToken(ctx);

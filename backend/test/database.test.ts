@@ -84,6 +84,9 @@ describe('seed data', () => {
     const branchNames = (JSON.parse(readFileSync(join(__dirname, '../prisma/data/branches.json'), 'utf8')) as { name: string }[]).map((b) => b.name);
     assert.equal(await prisma.category.count({ where: { products: { some: { legacyId: { not: null } } } } }), 11);
     assert.equal(await prisma.product.count({ where: { legacyId: { not: null } } }), 789);
+    // The two bread baskets priced 1 RWF in the source (a placeholder) are hidden from the shop.
+    const placeholders = await prisma.product.findMany({ where: { legacyId: { in: [530001, 530002] } } });
+    assert.deepEqual(placeholders.map((p) => p.isActive), [false, false]);
     assert.equal(await prisma.branch.count({ where: { name: { in: branchNames } } }), 9);
     assert.equal(await prisma.user.count({ where: { role: Role.ADMIN, phone: process.env.SEED_ADMIN_PHONE } }), 1);
   });

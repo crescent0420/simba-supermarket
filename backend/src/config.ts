@@ -40,6 +40,8 @@ export interface AppConfig {
   /** Wrong passwords allowed per phone number before it is locked for `loginLockMinutes`. */
   loginMaxFailures: number;
   loginLockMinutes: number;
+  /** One-click demo logins on the login page. On unless DEMO_LOGIN=false. */
+  demoLogin: boolean;
   validateResponses: boolean;
 }
 
@@ -72,6 +74,7 @@ export function loadConfig(): AppConfig {
     paymentWindowMinutes,
     loginMaxFailures: Math.max(1, intFromEnv('LOGIN_MAX_FAILURES', 5)),
     loginLockMinutes: Math.max(1, intFromEnv('LOGIN_LOCK_MINUTES', 15)),
+    demoLogin: process.env.DEMO_LOGIN !== 'false',
     // In tests every response is also checked against openapi.yaml.
     validateResponses: process.env.VALIDATE_RESPONSES === 'true',
   };

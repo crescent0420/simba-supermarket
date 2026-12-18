@@ -11,6 +11,7 @@ interface AuthState {
   /** True until the first session check finishes, so pages do not flash "logged out". */
   loading: boolean;
   login: (phone: string, password: string) => Promise<User>;
+  demoLogin: (account: 'buyer' | 'staff') => Promise<User>;
   register: (input: { phone: string; password: string; fullName: string; email?: string }) => Promise<User>;
   logout: () => Promise<void>;
   reloadUser: () => Promise<void>;
@@ -61,6 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return u;
   }, []);
 
+  const demoLogin = useCallback(async (account: 'buyer' | 'staff') => {
+    const u = await sessionCall('demo', { account });
+    setUser(u);
+    return u;
+  }, []);
+
   const register = useCallback(async (input: { phone: string; password: string; fullName: string; email?: string }) => {
     const u = await sessionCall('register', input);
     setUser(u);
@@ -74,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout, reloadUser }), [user, loading, login, register, logout, reloadUser]);
+  const value = useMemo(() => ({ user, loading, login, demoLogin, register, logout, reloadUser }), [user, loading, login, demoLogin, register, logout, reloadUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

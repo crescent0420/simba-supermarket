@@ -21,6 +21,8 @@ export const PERMISSIONS = {
   // Account
   'auth.register': { GUEST: 'any' },
   'auth.login': { GUEST: 'any' },
+  // One-click demo accounts for visitors (a demo shopper and a demo branch rep), see AuthService.demoLogin.
+  'auth.demo': { GUEST: 'any' },
   'profile.manage': { BUYER: 'own', BRANCH_REP: 'own', ADMIN: 'own' },
   'address.manage': { BUYER: 'own' },
   // Cart (a guest's cart lives in the browser, so the API only serves buyers)

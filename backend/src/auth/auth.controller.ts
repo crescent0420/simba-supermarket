@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { AuthService, type RegisterInput } from './auth.service.js';
+import { AuthService, type RegisterInput, type DemoAccount } from './auth.service.js';
 import { TokenService } from './token.service.js';
 import { Me, type CurrentUser } from './current-user.js';
 import { RequirePermission } from './require-permission.js';
@@ -24,6 +24,14 @@ export class AuthController {
   @RequirePermission('auth.login')
   login(@Body() body: { phone: string; password: string }) {
     return this.auth.login(body.phone, body.password);
+  }
+
+  /** Logs in as the demo shopper or the demo branch rep, with no password (see AuthService.demoLogin). */
+  @Post('demo')
+  @HttpCode(200)
+  @RequirePermission('auth.demo')
+  demo(@Body() body: { account: DemoAccount }) {
+    return this.auth.demoLogin(body.account);
   }
 
   @Post('refresh')
