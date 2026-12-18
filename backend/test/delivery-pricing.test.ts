@@ -23,7 +23,7 @@ describe('haversineKm', () => {
     expect(haversineKm({ latitude: 0, longitude: 30 }, { latitude: 1, longitude: 30 })).toBeCloseTo(111.19, 1);
   });
 
-  it('measures Kigali Central to Simba Ruhengeri as roughly 70 km in a straight line', () => {
+  it('measures Kigali to Musanze (Ruhengeri) as roughly 70 km in a straight line', () => {
     const km = haversineKm({ latitude: -1.9441, longitude: 30.0619 }, { latitude: -1.4996, longitude: 29.6344 });
     expect(km).toBeGreaterThan(65);
     expect(km).toBeLessThan(72);
