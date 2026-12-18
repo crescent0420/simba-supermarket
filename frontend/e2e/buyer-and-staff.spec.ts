@@ -66,7 +66,7 @@ test.describe.serial('buyer to completed order', () => {
     await logIn(page, phone, password);
     await page.goto('/checkout');
     await page.getByLabel('Deliver to my address').check();
-    await page.getByLabel('Branch that delivers').selectOption({ label: 'Simba Gatsata (Gasabo)' });
+    await page.getByLabel('Branch that delivers').selectOption({ label: 'Simba Gacuriro (Gasabo)' });
     await page.getByLabel('Deliver to', { exact: true }).selectOption({ index: 1 });
     await page.getByLabel('Time slot').selectOption({ index: 1 });
 

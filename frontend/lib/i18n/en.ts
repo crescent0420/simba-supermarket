@@ -43,7 +43,7 @@ export const en = {
     switchToLight: 'Switch to light mode',
   },
   footer: {
-    tagline: 'Simba Supermarket · Kigali and Musanze · Pay with MTN MoMo or Airtel Money',
+    tagline: 'Simba Supermarket · Kigali · Pay with MTN MoMo or Airtel Money',
     notice: 'Student demo project, not affiliated with Simba Supermarket. No real orders or payments.',
     label: 'Footer',
   },
