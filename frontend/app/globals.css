@@ -94,3 +94,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Leaflet map tiles: Windows Chrome at some screen scales shows thin lines between tiles. */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: plus-lighter;
+}
