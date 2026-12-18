@@ -95,7 +95,10 @@
   }
 }
 
-/* Leaflet map tiles: Windows Chrome at some screen scales shows thin lines between tiles. */
+/* Leaflet map tiles: at screen scales like 125% or 150% the browser rounds each
+   256px tile edge differently, leaving thin light lines between tiles. Drawing every
+   tile 1px larger makes neighbours overlap by 1px, which hides the lines. */
 .leaflet-container img.leaflet-tile {
-  mix-blend-mode: plus-lighter;
+  width: 257px !important;
+  height: 257px !important;
 }
