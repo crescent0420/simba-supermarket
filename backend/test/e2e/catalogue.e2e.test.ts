@@ -31,7 +31,7 @@ describe('reading the catalogue (guests welcome)', () => {
   it('lists a page of the seeded products without stock numbers', async () => {
     const res = await ctx.http().get('/api/v1/products?pageSize=5').expect(200);
     expect(res.body.data).toMatchObject({ page: 1, pageSize: 5 });
-    expect(res.body.data.total).toBeGreaterThanOrEqual(789);
+    expect(res.body.data.total).toBeGreaterThanOrEqual(787); // 789 minus the 2 hidden 1 RWF baskets
     expect(res.body.data.items).toHaveLength(5);
     expect(res.body.data.items[0]).not.toHaveProperty('stockQty');
   });

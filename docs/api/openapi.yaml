@@ -71,6 +71,27 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/demo:
+    post:
+      tags: [Auth]
+      operationId: demoLogin
+      summary: Log in as the demo shopper or the demo branch rep (no password)
+      description: |
+        For visitors and contest judges. Each demo account is created on first use with a random
+        password nobody knows; the demo branch rep works at the first active branch.
+        Turned off (404) when the API runs with DEMO_LOGIN=false.
+      x-permission: auth.demo
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemoLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthTokens' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /auth/refresh:
     post:
       tags: [Auth]
@@ -1074,6 +1095,12 @@ components:
       properties:
         phone: { $ref: '#/components/schemas/RwandaPhone' }
         password: { type: string }
+    DemoLoginRequest:
+      type: object
+      required: [account]
+      additionalProperties: false
+      properties:
+        account: { type: string, enum: [buyer, staff] }
     RefreshRequest:
       type: object
       required: [refreshToken]

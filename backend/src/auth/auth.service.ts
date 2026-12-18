@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ApiError } from '../common/api-error.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
@@ -17,16 +19,30 @@ export interface RegisterInput {
 // phone takes as long as a wrong password and attackers cannot tell which one exists.
 const DUMMY_HASH = hashPassword('not-a-real-password-' + Math.random());
 
+// The two demo accounts behind the "Try the demo" buttons on the login page. They are created
+// the first time someone uses them, with a long random password that nobody knows, so the only
+// way in is the demo button. Their phone numbers cannot be registered by anyone else.
+export type DemoAccount = 'buyer' | 'staff';
+export const DEMO_ACCOUNTS = {
+  buyer: { phone: '0799000001', fullName: 'Demo Shopper', role: 'BUYER' },
+  staff: { phone: '0799000002', fullName: 'Demo Branch Staff', role: 'BRANCH_REP' },
+} as const;
+const DEMO_PHONES = new Set<string>(Object.values(DEMO_ACCOUNTS).map((a) => a.phone));
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly attempts: LoginAttempts,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   /** Creates a BUYER account (staff are created by an admin) and logs it in. */
   async register(input: RegisterInput) {
+    if (DEMO_PHONES.has(input.phone)) {
+      throw new ApiError('CONFLICT', 'An account with this phone already exists', { field: 'phone' });
+    }
     const taken = await this.prisma.user.findFirst({
       where: { OR: [{ phone: input.phone }, ...(input.email ? [{ email: input.email }] : [])] },
     });
@@ -56,6 +72,41 @@ export class AuthService {
     const ok = await verifyPassword(password, user?.passwordHash ?? (await DUMMY_HASH));
     if (!user || !ok) throw new ApiError('UNAUTHENTICATED', 'Phone number or password is wrong');
     this.attempts.recordSuccess(phone); // right password: forget the count
+    return { ...(await this.tokens.issue(user)), user: userView(user) };
+  }
+
+  /**
+   * Logs in as a demo account without a password, creating it on first use.
+   * The demo branch rep works at the first active branch, so a visitor can try the staff dashboard.
+   */
+  async demoLogin(account: DemoAccount) {
+    if (!this.config.demoLogin) throw new ApiError('NOT_FOUND', 'Demo login is turned off');
+    const demo = DEMO_ACCOUNTS[account];
+    let user = await this.prisma.user.findUnique({ where: { phone: demo.phone }, include: userInclude });
+    if (!user) {
+      const branch =
+        demo.role === 'BRANCH_REP'
+          ? await this.prisma.branch.findFirst({ where: { isActive: true }, orderBy: { id: 'asc' } })
+          : null;
+      if (demo.role === 'BRANCH_REP' && !branch) throw new ApiError('NOT_FOUND', 'There is no branch for the demo staff account');
+      user = await this.prisma.user.upsert({
+        where: { phone: demo.phone },
+        update: {},
+        create: {
+          phone: demo.phone,
+          fullName: demo.fullName,
+          role: demo.role,
+          branchId: branch?.id ?? null,
+          passwordHash: await hashPassword(randomBytes(32).toString('hex')),
+        },
+        include: userInclude,
+      });
+    }
+    // Never hand out an account that is not the demo one (for example a real account made
+    // with this phone before the number was reserved).
+    if (user.role !== demo.role || user.fullName !== demo.fullName) {
+      throw new ApiError('CONFLICT', 'This demo account is not available');
+    }
     return { ...(await this.tokens.issue(user)), user: userView(user) };
   }
 

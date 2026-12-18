@@ -11,7 +11,7 @@ import { safeNext } from '@/lib/safeNext';
 import { useT } from '@/lib/i18n/client';
 
 export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
-  const { login, register } = useAuth();
+  const { login, register, demoLogin } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<ApiError | null>(null);
@@ -30,6 +30,20 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           : await register({ phone, password, fullName: String(form.get('fullName') ?? ''), email: String(form.get('email') ?? '') || undefined });
       const home = user.role === 'BUYER' ? '/shop' : '/staff/orders';
       router.push(safeNext(params.get('next'), home));
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(500, 'INTERNAL_ERROR', t.auth.genericError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // "Try the demo": one click logs in as the demo shopper or the demo branch rep.
+  const tryDemo = async (account: 'buyer' | 'staff') => {
+    setBusy(true);
+    setError(null);
+    try {
+      await demoLogin(account);
+      router.push(account === 'buyer' ? safeNext(params.get('next'), '/shop') : '/staff');
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(500, 'INTERNAL_ERROR', t.auth.genericError));
     } finally {
@@ -64,6 +78,16 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </Link>
         </p>
       </form>
+      {mode === 'login' && (
+        <section aria-labelledby="demo-title" className="mt-6 rounded-card border border-dashed border-brand bg-brand-soft p-6">
+          <h2 id="demo-title" className="font-sans text-lg font-bold">{t.auth.demoTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.auth.demoText}</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <Button type="button" variant="secondary" disabled={busy} className="flex-1" onClick={() => tryDemo('buyer')}>{t.auth.demoBuyer}</Button>
+            <Button type="button" variant="secondary" disabled={busy} className="flex-1" onClick={() => tryDemo('staff')}>{t.auth.demoStaff}</Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
