@@ -97,8 +97,12 @@
 
 /* Leaflet map tiles: at screen scales like 125% or 150% the browser rounds each
    256px tile edge differently, leaving thin light lines between tiles. Drawing every
-   tile 1px larger makes neighbours overlap by 1px, which hides the lines. */
+   tile 1px larger makes neighbours overlap by 1px, which hides the lines.
+   Leaflet's own CSS sets mix-blend-mode: plus-lighter on tiles, which adds the
+   overlapping pixels together and turns that 1px overlap into white lines, so
+   it is switched back to normal here. */
 .leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
   width: 257px !important;
   height: 257px !important;
 }
