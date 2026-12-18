@@ -29,7 +29,15 @@ name and catalogue are used as realistic sample data.
 
 ## Screenshots
 
-Screenshots of the live site are in [docs/screenshots](docs/screenshots/).
+Taken on the live site with the demo accounts.
+
+| Home | Shop |
+| --- | --- |
+| ![Home page](docs/screenshots/home.jpg) | ![Shop with photo banner and category icons](docs/screenshots/shop-light.jpg) |
+| **Product cards and filters** | **Dark mode** |
+| ![Equal product cards with the filters side bar](docs/screenshots/product-cards.jpg) | ![Shop in dark mode](docs/screenshots/shop-dark.jpg) |
+| **Staff dashboard (demo branch rep)** | |
+| ![Staff dashboard for Simba Kigali Central](docs/screenshots/staff-dashboard.jpg) | |
 
 ## Repository layout
 
